@@ -32,6 +32,11 @@ const BACKGROUND_PROBES: &[&str] = &[
     "assets.createUrl",
     // The icons of the files a chat names: a new set of paths with every chat.
     "filesystem.getMetadata",
+    // Asked by newer T3 Code on every connect: as wakes they woke the machine each time it slept.
+    "peerLinks.names",
+    "server.getProviderRuntimeModeLimits",
+    "workspace.listFolders",
+    "workspace.taskFolder",
 ];
 
 /// A background probe in the shape T3 Code sends on its own; in any other a person asked.
@@ -392,6 +397,10 @@ mod tests {
             (refresh, json!({})),
             (refresh, json!({"modelCatalogOnly": true})),
             (refresh, json!({"refreshModels": true})),
+            ("peerLinks.names", json!({})),
+            ("server.getProviderRuntimeModeLimits", json!({})),
+            ("workspace.listFolders", json!({})),
+            ("workspace.taskFolder", json!({})),
         ] {
             assert!(is_background_probe(tag, &payload), "{tag} {payload}");
         }
