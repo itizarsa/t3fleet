@@ -28,8 +28,17 @@ fn step(parts: &Parts) -> Relay {
 
 /// What the machine's server calls itself. The linker asks for a token for the address it
 /// knows, the proxy's, and the server only issues tokens for its own.
-fn resource(m: &MachineRuntime) -> String {
-    format!("{}/mcp", m.upstream_url())
+///
+/// Asked of the server: behind instabox's port proxy it sees a loopback Host and calls itself
+/// `https://127.0.0.1:3773`; behind Boat's, its public URL.
+async fn resource(m: &MachineRuntime) -> String {
+    let fallback = format!("{}/mcp", m.upstream_url());
+    let url = format!("{}/.well-known/oauth-protected-resource/mcp", m.upstream_url());
+    let asked = async {
+        let v: Value = m.shared.http.get(&url).timeout(std::time::Duration::from_secs(10)).send().await.ok()?.json().await.ok()?;
+        v["resource"].as_str().map(str::to_owned)
+    };
+    asked.await.unwrap_or(fallback)
 }
 
 pub async fn register(State(m): M, req: Request) -> Response {
@@ -43,7 +52,7 @@ pub async fn decision(State(m): M, req: Request) -> Response {
     let Ok(body) = axum::body::to_bytes(body, MAX_STEP_BODY).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
-    let body = decision_for(&body, &resource(&m)).unwrap_or_else(|| body.to_vec());
+    let body = decision_for(&body, &resource(&m).await).unwrap_or_else(|| body.to_vec());
     let route = step(&parts);
     relay(&m, parts, Body::from(body), route).await
 }
@@ -75,7 +84,7 @@ pub async fn token(State(m): M, req: Request) -> Response {
     let Ok(body) = axum::body::to_bytes(body, MAX_STEP_BODY).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
-    let form = token_request_for(&body, &resource(&m));
+    let form = token_request_for(&body, &resource(&m).await);
     // The answer is read here, so it must come uncompressed.
     parts.headers.remove(header::ACCEPT_ENCODING);
     let route = step(&parts);

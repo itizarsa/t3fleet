@@ -98,14 +98,15 @@ impl T3Desktop {
         Ok(out.stdout)
     }
 
-    /// Whether linked environments are on in T3 Code (Settings → Labs): its own switch for
-    /// letting agents here work on other machines.
+    /// Whether linked environments are on in T3 Code: its own switch for letting agents here
+    /// work on other machines. Current T3 no longer writes it (links are always on), so only an
+    /// explicit `false` turns linking off.
     pub fn links_enabled(&self) -> bool {
         let settings = home().and_then(|h| Ok(std::fs::read(h.join("userdata").join("settings.json"))?));
         settings
             .ok()
             .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-            .is_some_and(|s| s["linkedEnvironmentsEnabled"] == true)
+            .is_none_or(|s| s["linkedEnvironmentsEnabled"] != false)
     }
 
     pub async fn links(&self) -> Result<Vec<Link>> {
