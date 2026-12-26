@@ -50,7 +50,7 @@ impl MachineRuntime {
         // browser, the sign-in is saved.
         self.ensure_no_turn().await?;
         let up = "\"$HOME/.local/bin/t3\" up --connect --headless --yes </dev/null 2>&1";
-        let up = self.shared.boat.exec(&self.sandbox_id(), up, UP_TIMEOUT_SECS).await?;
+        let up = self.provider()?.exec(&self.sandbox_id(), up, UP_TIMEOUT_SECS).await?;
         if up.exit_code != Some(0) {
             let said = up.stdout.lines().rev().map(str::trim).find(|l| !l.is_empty()).unwrap_or("no output");
             bail!("T3 Connect setup failed: {said}");

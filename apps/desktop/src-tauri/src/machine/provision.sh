@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Runs on a Boat sandbox, as `user`. Idempotent; also used to upgrade a machine. A version of `-`
-# upgrades a running machine live: T3 is left as it runs, neither installed nor restarted.
-#   T3FLEET_SECRET=<watchdog-secret> provision.sh <t3-version|-> <sleep-after-secs> <snapshot-name> <mint-upstream-token:0|1> <name> <sandbox-id>
+# Runs on a Boat sandbox or an instabox machine, as its user. Idempotent; also used to upgrade a
+# machine. A version of `-` upgrades a running machine live: T3 is left as it runs, neither
+# installed nor restarted.
+#   T3FLEET_SECRET=<watchdog-secret> provision.sh <t3-version|-> <sleep-after-secs> <snapshot-name> <mint-upstream-token:0|1> <name> <sandbox-id> [boat|instabox]
 # Expects watchdog.mjs next to it. Prints one JSON line: {"environmentId", "upstreamToken"?}.
 set -euo pipefail
 
-version="$1" sleep_after="$2" snapshot="$3" mint_upstream="$4" name="$5" sandbox="$6"
+version="$1" sleep_after="$2" snapshot="$3" mint_upstream="$4" name="$5" sandbox="$6" provider="${7:-boat}"
 secret="$T3FLEET_SECRET"
 here="$(cd "$(dirname "$0")" && pwd)"
 t3="$HOME/.local/bin/t3"
@@ -18,6 +19,13 @@ if [ -f "$units/t3boat-watchdog.service" ]; then
 fi
 [ -d "$HOME/.t3boat" ] && [ ! -e "$boat_dir" ] && mv "$HOME/.t3boat" "$boat_dir"
 mkdir -p "$boat_dir" "$units" "$HOME/.t3/userdata"
+if [ "$provider" = instabox ]; then
+  # T3 and the watchdog are user services: they must come up at every boot (a wake is a cold
+  # boot there), with nobody logged in. Commands run from the API get no user session either.
+  sudo loginctl enable-linger "$(id -un)"
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  for _ in $(seq 1 50); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.2; done
+fi
 chmod 700 "$boat_dir"
 
 # T3 server pinned to the desktop app's version, as a systemd service that survives resumes.
@@ -115,10 +123,11 @@ watchdog_token="$(node -e 'try{process.stdout.write(require(process.argv[1]).t3T
 if [ -z "$watchdog_token" ]; then
   watchdog_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3fleet-watchdog --scope orchestration:read)"
 fi
-SECRET="$secret" TOKEN="$watchdog_token" SLEEP="$sleep_after" SNAPSHOT="$snapshot" SANDBOX="$sandbox" node -e '
+SECRET="$secret" TOKEN="$watchdog_token" SLEEP="$sleep_after" SNAPSHOT="$snapshot" SANDBOX="$sandbox" PROVIDER="$provider" node -e '
   const e = process.env;
   require("fs").writeFileSync(process.argv[1], JSON.stringify({
-    secret: e.SECRET, t3Token: e.TOKEN, sleepAfterSecs: Number(e.SLEEP), snapshot: e.SNAPSHOT, sandbox: e.SANDBOX
+    secret: e.SECRET, t3Token: e.TOKEN, sleepAfterSecs: Number(e.SLEEP), snapshot: e.SNAPSHOT, sandbox: e.SANDBOX,
+    provider: e.PROVIDER
   }, null, 2), { mode: 0o600 });
 ' "$config"
 install -m 600 "$here/watchdog.mjs" "$boat_dir/watchdog.mjs"

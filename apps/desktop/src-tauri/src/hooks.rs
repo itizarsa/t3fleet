@@ -64,7 +64,7 @@ pub async fn run(event: Event, machine: &Machine) -> Result<()> {
         .env("T3FLEET_EVENT", event.name())
         .env("T3FLEET_MACHINE", &machine.name)
         .env("T3FLEET_MACHINE_ID", &machine.id)
-        .env("T3FLEET_PROVIDER", "boat")
+        .env("T3FLEET_PROVIDER", machine.provider.as_str())
         .env("T3FLEET_SANDBOX", &machine.sandbox_id)
         .env("T3FLEET_ENVIRONMENT_ID", &machine.environment_id)
         .env("T3FLEET_LOCAL_URL", format!("http://localhost:{}", machine.local_port))

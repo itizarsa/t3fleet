@@ -32,6 +32,7 @@ struct Ui {
     app: Mutex<Option<Arc<App>>>,
     setup: Mutex<SetupState>,
     account: Mutex<Option<Account>>,
+    instabox: Mutex<crate::instabox::Status>,
     mcp: Mutex<McpStatus>,
     /// No tray to open the panel from, so it is an ordinary window: see `follow_tray_host`.
     windowed: AtomicBool,
@@ -86,6 +87,7 @@ struct UiState {
     setup_busy: bool,
     sign_in_code: Option<String>,
     account: Option<Account>,
+    instabox: crate::instabox::Status,
     machines: Vec<MachineView>,
     costs: Costs,
     settings: Settings,
@@ -106,6 +108,7 @@ impl Ui {
             setup_busy: setup.busy,
             sign_in_code: setup.sign_in_code,
             account: self.account.lock().unwrap().clone(),
+            instabox: self.instabox.lock().unwrap().clone(),
             machines: app.as_ref().map(|a| a.views()).unwrap_or_default(),
             costs: app.as_ref().map(|a| a.costs()).unwrap_or_default(),
             settings: app.as_ref().map(|a| a.settings()).unwrap_or_default(),
@@ -207,9 +210,11 @@ async fn init(handle: AppHandle) {
 
 async fn refresh_account(handle: &AppHandle, boat: &Boat) {
     let ui = handle.state::<Ui>();
-    if let Ok(a) = boat.account().await {
+    let (account, instabox) = tokio::join!(boat.account(), crate::instabox::status(reqwest::Client::new()));
+    if let Ok(a) = account {
         *ui.account.lock().unwrap() = Some(Account { identifier: a.identifier, plan: a.plan });
     }
+    *ui.instabox.lock().unwrap() = instabox;
 }
 
 async fn events(handle: AppHandle, app: Arc<App>, mut rx: tokio::sync::mpsc::UnboundedReceiver<Event>) {
@@ -427,8 +432,15 @@ fn get_state(ui: State<'_, Ui>) -> UiState {
 }
 
 #[tauri::command]
-async fn create_machine(ui: State<'_, Ui>, name: String, size: String, projects: Option<Vec<String>>) -> Res {
-    ui.app()?.create_machine(&name, &size, projects.unwrap_or_default()).await.map(drop).map_err(err)
+async fn create_machine(
+    ui: State<'_, Ui>,
+    name: String,
+    size: String,
+    provider: Option<crate::provider::Kind>,
+    projects: Option<Vec<String>>,
+) -> Res {
+    let provider = provider.unwrap_or_default();
+    ui.app()?.create_machine(&name, &size, provider, projects.unwrap_or_default()).await.map(drop).map_err(err)
 }
 
 /// This computer's T3 projects that can go to a machine.

@@ -115,7 +115,7 @@ impl MachineRuntime {
             }),
         )
         .await
-        .map_err(|e| explain_clone_failure(e, &self.record().name))?;
+        .map_err(|e| explain_clone_failure(e, &self.record()))?;
         // The server clones for the existing project when one already owns the destination.
         let project_id = started["projectId"].as_str().unwrap_or_default().to_owned();
         let cwd = started["cwd"].as_str().unwrap_or_default().to_owned();
@@ -136,7 +136,7 @@ impl MachineRuntime {
         .await?;
         match outcome {
             Some(Ok(())) => {}
-            Some(Err(e)) => return Err(explain_clone_failure(anyhow::anyhow!(e), &self.record().name)),
+            Some(Err(e)) => return Err(explain_clone_failure(anyhow::anyhow!(e), &self.record())),
             None => bail!("T3 Code stopped reporting the clone"),
         }
 
@@ -187,14 +187,22 @@ fn progress(clone: &Value) -> String {
 }
 
 /// A clone the git host turned away: the machine's git uses the GitHub login Boat gives every
-/// sandbox, the one of the Boat account.
-fn explain_clone_failure(e: anyhow::Error, machine: &str) -> anyhow::Error {
+/// sandbox, the one of the Boat account. instabox gives none.
+fn explain_clone_failure(e: anyhow::Error, record: &crate::store::Machine) -> anyhow::Error {
+    let machine = &record.name;
     let text = format!("{e:#}");
     let auth = ["Authentication failed", "could not read Username", "Permission denied", "Repository not found", "terminal prompts disabled"]
         .iter()
         .any(|s| text.contains(s));
     if auth {
-        anyhow::anyhow!("{text}\n{machine} uses the GitHub login of your Boat account, which has no access to this repo.")
+        match record.provider {
+            crate::provider::Kind::Boat => {
+                anyhow::anyhow!("{text}\n{machine} uses the GitHub login of your Boat account, which has no access to this repo.")
+            }
+            crate::provider::Kind::Instabox => {
+                anyhow::anyhow!("{text}\n{machine} has no GitHub login: sign in there (`gh auth login`, `gh auth setup-git`) for private repos.")
+            }
+        }
     } else {
         e
     }

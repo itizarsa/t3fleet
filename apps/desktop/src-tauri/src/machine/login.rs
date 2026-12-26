@@ -96,7 +96,7 @@ impl MachineRuntime {
         follow: impl AsyncFnOnce(Attached) -> Result<()>,
     ) -> Result<()> {
         let script = self.cancellable(prepare).await?;
-        let (boat, id) = (&self.shared.boat, self.sandbox_id());
+        let (boat, id) = (self.provider()?, self.sandbox_id());
         let pid = boat.exec_detached(&id, &script).await?;
         let followed = self.cancellable(async { follow(boat.attach(&id, pid)?).await }).await;
         if followed.is_err()

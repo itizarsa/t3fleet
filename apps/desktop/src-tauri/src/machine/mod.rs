@@ -12,6 +12,7 @@ pub mod signin;
 mod work;
 
 use crate::boat::{Boat, Resume, Sandbox};
+use crate::provider::{Kind, Provider};
 use crate::proxy::auth::Auth;
 use crate::proxy::cache::{self, Cache};
 use crate::proxy::classify;
@@ -163,6 +164,16 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// The provider of `kind`. instabox's key is read at each use, so one added later works.
+    pub fn provider(&self, kind: Kind) -> Result<Provider> {
+        Ok(match kind {
+            Kind::Boat => Provider::Boat(self.boat.clone()),
+            Kind::Instabox => Provider::Instabox(crate::instabox::Instabox::locate(self.http.clone()).ok_or_else(|| {
+                anyhow!("no instabox API key in {}", crate::instabox::key_path().display())
+            })?),
+        })
+    }
+
     pub fn changed(&self) {
         let _ = self.events.send(Event::Changed);
     }
@@ -259,9 +270,18 @@ impl MachineRuntime {
         self.record.read().unwrap().id.clone()
     }
 
-    /// The Boat sandbox the machine runs on now.
+    /// The provider's machine it runs on now.
     pub fn sandbox_id(&self) -> String {
         self.record.read().unwrap().sandbox_id.clone()
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.record.read().unwrap().provider
+    }
+
+    /// Who hosts it.
+    pub fn provider(&self) -> Result<Provider> {
+        self.shared.provider(self.kind())
     }
 
     /// Where this machine's cache, chats and assets are kept on this computer.
@@ -348,7 +368,7 @@ impl MachineRuntime {
     /// Asks Boat about this machine alone. Only the app's shared poll tells it gone.
     pub async fn refresh_power(&self) -> Result<Power> {
         let id = self.sandbox_id();
-        let sandbox = self.shared.boat.info(&id).await?;
+        let sandbox = self.provider()?.info(&id).await?;
         Ok(self.observe(&id, Some(&sandbox)))
     }
 
@@ -362,7 +382,15 @@ impl MachineRuntime {
             self.set_power(Power::Missing);
             return self.power();
         };
-        *self.stopped_at.lock().unwrap() = sb.stopped_at;
+        {
+            let mut stopped_at = self.stopped_at.lock().unwrap();
+            // instabox has no stop time, only a machine's last change, which moves on while it
+            // stays stopped: the first seen stands for the stop.
+            let keep = self.kind() == Kind::Instabox && self.power() == Power::Stopped && stopped_at.is_some();
+            if !keep {
+                *stopped_at = sb.stopped_at;
+            }
+        }
         *self.lifetime_ends.lock().unwrap() = sb.trial_deadline();
         let mut p = Power::from_sandbox(sb);
         if p == Power::Stopped {
@@ -418,7 +446,7 @@ impl MachineRuntime {
 
     /// Boat does not always restore hosted ports on resume.
     async fn rehost(&self) -> Result<()> {
-        let (t3, watchdog) = provision::host(&self.shared.boat, &self.sandbox_id()).await?;
+        let (t3, watchdog) = provision::host(&self.provider()?, &self.sandbox_id()).await?;
         self.update_record(|m| {
             m.upstream_url = t3;
             m.watchdog_url = watchdog;
@@ -517,7 +545,7 @@ impl MachineRuntime {
                     let t3 = self.shared.t3.clone();
                     desktop_version = Some(tokio::spawn(async move { t3.version().await }));
                     let record = self.record();
-                    if self.shared.boat.resume(&record.sandbox_id, &record.size).await? == Resume::DataExpired {
+                    if self.provider()?.resume(&record.sandbox_id, &record.size).await? == Resume::DataExpired {
                         self.restore().await?;
                         restored = true;
                     }
@@ -593,7 +621,7 @@ impl MachineRuntime {
     async fn stage_upgrade(&self) -> Result<()> {
         let version = self.shared.t3.version().await?;
         if version != self.record().t3_version {
-            provision::stage(&self.shared.boat, &self.sandbox_id(), &version).await?;
+            provision::stage(&self.provider()?, &self.sandbox_id(), &version).await?;
         }
         Ok(())
     }
@@ -684,7 +712,7 @@ impl MachineRuntime {
             t3_version.as_deref().unwrap_or("left as it runs")
         );
         provision::run(
-            &self.shared.boat,
+            &self.provider()?,
             &record.sandbox_id,
             &record.name,
             t3_version.as_deref(),
@@ -902,6 +930,9 @@ impl MachineRuntime {
     /// on the user (the restart would expire it), moves when it next sleeps.
     pub async fn resize(&self, size: &str) -> Result<()> {
         provision::size(size)?;
+        if self.kind() == Kind::Instabox && size != provision::INSTABOX_SIZE {
+            bail!("instabox machines come in one size, {}", crate::instabox::SPEC);
+        }
         if self.record().size == size {
             return Ok(());
         }
@@ -1044,7 +1075,10 @@ impl MachineRuntime {
         self.on_watchdog_status(s).await;
         // Settles from now, not from the watchdog's own failed stop.
         *self.stop_seen.lock().unwrap() = Some(Instant::now());
-        let stopped = self.shared.boat.stop(&record.sandbox_id).await;
+        let stopped = match self.provider() {
+            Ok(p) => p.stop(&record.sandbox_id).await,
+            Err(e) => Err(e),
+        };
         if stopped.is_err() {
             // Maybe still running: requests must not wait on a stop that isn't coming.
             *self.stop_seen.lock().unwrap() = None;
@@ -1130,7 +1164,7 @@ impl MachineRuntime {
                 && last_trial_renew.is_none_or(|t| t.elapsed() >= TRIAL_RENEW_RETRY)
             {
                 last_trial_renew = Some(Instant::now());
-                if let Err(e) = self.shared.boat.extend_trial(&self.sandbox_id()).await {
+                if let Err(e) = async { self.provider()?.extend_trial(&self.sandbox_id()).await }.await {
                     tracing::warn!("boat extend {}: {e:#}", self.id());
                 }
             }
@@ -1378,6 +1412,7 @@ esac
         });
         let record = Machine {
             id: "bx_a".into(),
+            provider: Kind::Boat,
             sandbox_id: "bx_a".into(),
             name: "dev".into(),
             size: "small".into(),

@@ -30,7 +30,7 @@ const DEFAULT_PROTOCOL_VERSION: &str = "2025-06-18";
 /// timeouts (Codex: 60 s).
 const WAIT: Duration = Duration::from_secs(40);
 
-const INSTRUCTIONS: &str = "t3fleet runs remote T3 Code machines (Boat sandboxes) for the user. \
+const INSTRUCTIONS: &str = "t3fleet runs remote T3 Code machines (Boat sandboxes or instabox machines) for the user. \
 Machines sleep on their own when no agent works and wake when used; the user pays per minute awake. \
 Address a machine by its name or id from list_machines. \
 add_project puts one of the user's projects on a machine, as T3 Code's own \"Add to another machine\" \
@@ -106,6 +106,7 @@ enum Call {
     CreateMachine {
         name: String,
         size: Option<String>,
+        provider: Option<crate::provider::Kind>,
         #[serde(default)]
         projects: Vec<String>,
     },
@@ -240,6 +241,7 @@ fn tool_list() -> Value {
             json!({
                 "name": { "type": "string", "description": "Unique machine name" },
                 "size": size("Defaults to default"),
+                "provider": { "type": "string", "enum": ["boat", "instabox"], "description": "Who hosts it. Defaults to boat; instabox needs the user's instabox API key and comes in the default size only" },
                 "projects": { "type": "array", "items": { "type": "string" }, "description": "Project ids from list_projects" },
             }),
             &["name"],
@@ -407,8 +409,9 @@ impl Tools for App {
 async fn run(app: &Arc<App>, call: Call) -> Result<String> {
     Ok(match call {
         Call::ListMachines {} => json!({ "machines": app.views(), "costs": app.costs() }).to_string(),
-        Call::CreateMachine { name, size, projects } => {
-            let m = app.create_machine(&name, size.as_deref().unwrap_or("default"), projects).await?;
+        Call::CreateMachine { name, size, provider, projects } => {
+            let size = size.as_deref().unwrap_or("default");
+            let m = app.create_machine(&name, size, provider.unwrap_or_default(), projects).await?;
             format!(
                 "Created {} ({}). T3 Code now asks the user to add it as a backend; tell them to confirm.",
                 m.record().name,
@@ -622,7 +625,7 @@ mod tests {
         let r = rpc("tools/call", json!({ "name": "list_machines" })).await;
         assert_eq!(r["result"], content("ListMachines".into(), false));
         let r = rpc("tools/call", json!({ "name": "create_machine", "arguments": { "name": "dev" } })).await;
-        assert_eq!(r["result"]["content"][0]["text"], r#"CreateMachine { name: "dev", size: None, projects: [] }"#);
+        assert_eq!(r["result"]["content"][0]["text"], r#"CreateMachine { name: "dev", size: None, provider: None, projects: [] }"#);
         let r = rpc("tools/call", json!({ "name": "sleep_machine", "arguments": { "machine": "dev" } })).await;
         assert_eq!(r["result"], content("an agent is working".into(), true));
         let r = rpc("tools/call", json!({ "name": "resize_machine", "arguments": { "machine": "dev", "size": "huge" } })).await;

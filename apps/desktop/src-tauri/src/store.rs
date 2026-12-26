@@ -11,7 +11,11 @@ use std::path::{Path, PathBuf};
 pub struct Machine {
     /// Never changes: the id of the sandbox the machine was created on.
     pub id: String,
-    /// Boat sandbox it runs on now, e.g. `bx_sad32u26`: another one after a restore.
+    /// Who hosts it. Machines from before instabox are Boat's.
+    #[serde(default)]
+    pub provider: crate::provider::Kind,
+    /// The provider's machine it runs on now, e.g. Boat's `bx_sad32u26` (another one after a
+    /// restore) or instabox's `m_...`.
     pub sandbox_id: String,
     pub name: String,
     pub size: String,
@@ -110,6 +114,7 @@ pub struct State {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Doomed {
+    pub provider: crate::provider::Kind,
     pub sandbox: Option<String>,
     pub snapshot: Option<String>,
 }

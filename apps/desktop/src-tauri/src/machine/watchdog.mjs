@@ -1,5 +1,5 @@
-// t3fleet watchdog. Runs on the Boat sandbox next to the T3 server and stops the sandbox once no
-// agent works and nobody used it for `sleepAfterSecs`. It lives here, not on the laptop, so
+// t3fleet watchdog. Runs on the Boat sandbox (or instabox machine) next to the T3 server and stops
+// it once no agent works and nobody used it for `sleepAfterSecs`. It lives here, not on the laptop, so
 // machines finish their work and then sleep even when the laptop is closed.
 //
 // To sleep it "drains": it publishes a manifest of the final orchestration state so the laptop
@@ -12,6 +12,10 @@
 // one by the end of a grace period (laptop gone, its capture failed) the watchdog saves it
 // first, awake, then stops on a later tick. Only one save of its own runs at a time, and none
 // stops the machine while it runs: one called off by use runs on, and could finish after the app's.
+//
+// On instabox (`provider` in the config) there is no snapshot: instabox keeps a stopped machine's
+// disks until it is deleted. It stops by powering off from inside, with no account key on the
+// machine; the next start is a cold boot, and systemd starts T3 and this watchdog again.
 
 import { createServer } from "node:http";
 import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -46,6 +50,7 @@ const STOP_SETTLE_MS = 90_000;
 const SNAPSHOT_TIMEOUT_MS = 10 * 60_000;
 
 const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
+const INSTABOX = config.provider === "instabox";
 const log = (...args) => console.log(new Date().toISOString(), ...args);
 
 /**
@@ -452,6 +457,15 @@ function boat(args, timeout) {
   });
 }
 
+/** instabox: a clean shutdown, after which the machine stays stopped until a start. */
+function poweroff() {
+  return new Promise((resolve, reject) => {
+    execFile("sudo", ["-n", "systemctl", "poweroff"], { timeout: STOP_SETTLE_MS }, (err, stdout, stderr) =>
+      err ? reject(new Error(stderr.trim() || err.message)) : resolve(stdout),
+    );
+  });
+}
+
 /** Use is turned away from here on; still running STOP_SETTLE_MS later, the stop failed. */
 function markStopping(how) {
   phase = "stopping";
@@ -464,8 +478,9 @@ function stopSelf() {
   markStopping("stopping sandbox");
   selfStopAt = stopRequestedAt;
   const started = stopRequestedAt;
-  boat(["stop", config.sandbox], STOP_SETTLE_MS).catch((e) => {
-    log("boat stop failed", e.message);
+  const stop = INSTABOX ? poweroff() : boat(["stop", config.sandbox], STOP_SETTLE_MS);
+  stop.catch((e) => {
+    log(INSTABOX ? "poweroff failed" : "boat stop failed", e.message);
     // An error from an older attempt (one a warm resume woke) says nothing about this machine.
     if (phase === "stopping" && stopRequestedAt === started) stopFailedNow();
   });
@@ -592,7 +607,7 @@ function finishDrain() {
   // counted from its own stop, so the app's retries can't put that off.
   sleepBroken = stopFailed && Date.now() - selfStopAt < config.sleepAfterSecs * 1000;
   if (sleepBroken) return;
-  if (snapshotCovered) stopSelf();
+  if (snapshotCovered || INSTABOX) stopSelf();
   // Not awaited: ticks go on during a save, so an agent starting to work calls it off.
   else save();
 }

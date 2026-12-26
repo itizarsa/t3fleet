@@ -109,8 +109,7 @@ impl MachineRuntime {
         };
         let port = callback_port(&url).ok_or_else(|| anyhow!("the {name} login has no local callback"))?;
         let _forward = self
-            .shared
-            .boat
+            .provider()?
             .forward(&self.sandbox_id(), port)
             .await
             .with_context(|| format!("forwarding port {port} for the {name} login"))?;

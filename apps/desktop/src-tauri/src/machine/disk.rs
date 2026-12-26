@@ -46,7 +46,7 @@ impl MachineRuntime {
     pub(super) async fn save_snapshot(&self, sandbox: String, stop: DateTime<Utc>) {
         let record = self.record();
         let name = provision::snapshot_name(&record.name, &record.id);
-        match self.shared.boat.save_snapshot(&sandbox, &name).await {
+        match async { self.provider()?.save_snapshot(&sandbox, &name).await }.await {
             Ok(()) => {
                 *self.save_failure.lock().unwrap() = None;
                 if self.sandbox_id() == sandbox {
@@ -75,8 +75,10 @@ impl MachineRuntime {
         self.shared.saving.lock().unwrap().remove(&sandbox);
     }
 
+    /// Boat's alone: instabox keeps a stopped machine's disks until it is deleted.
     pub(super) fn needs_keep_alive(&self) -> bool {
-        self.power() == Power::Stopped
+        self.kind() == crate::provider::Kind::Boat
+            && self.power() == Power::Stopped
             && self.stopped_at.lock().unwrap().is_some_and(|t| Utc::now() - t > KEEP_ALIVE_AFTER)
     }
 
@@ -84,11 +86,11 @@ impl MachineRuntime {
     /// snapshot saved at the last sleep. Its addresses differ; the wake hosts them.
     pub(super) async fn restore(&self) -> Result<()> {
         let record = self.record();
-        let boat = &self.shared.boat;
+        let boat = self.provider()?;
         tracing::info!("restoring {} from its snapshot", record.id);
         let sandbox = boat
             .create(
-                &provision::sandbox_name(&record.name),
+                &record.name,
                 &record.size,
                 Some(&provision::snapshot_name(&record.name, &record.id)),
             )

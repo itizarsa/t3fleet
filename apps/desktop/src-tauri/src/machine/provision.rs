@@ -1,7 +1,7 @@
 //! Creating and upgrading machines: everything that runs on the sandbox goes through
 //! `provision.sh`, which is idempotent.
 
-use crate::boat::Boat;
+use crate::provider::{Kind, Provider};
 use crate::proxy::auth::random_token;
 use crate::store::Machine;
 use anyhow::{anyhow, bail, Context, Result};
@@ -47,6 +47,9 @@ pub const SIZES: &[SizeInfo] = &[
     SizeInfo { id: "large", spec: "8 vCPU · 16 GB", hourly: 0.072 },
 ];
 
+/// The one size of an instabox machine, by Boat's name for it.
+pub const INSTABOX_SIZE: &str = "default";
+
 pub fn size(id: &str) -> Result<&'static SizeInfo> {
     SIZES.iter().find(|s| s.id == id).ok_or_else(|| anyhow!("unknown size {id}"))
 }
@@ -72,7 +75,7 @@ pub fn snapshot_name(name: &str, machine_id: &str) -> String {
 /// Copies the scripts over as a file (the watchdog secret must not appear in any command line)
 /// and runs `provision.sh`. No T3 version: T3 is left as it runs, neither installed nor restarted.
 pub async fn run(
-    boat: &Boat,
+    boat: &Provider,
     sandbox_id: &str,
     name: &str,
     t3_version: Option<&str>,
@@ -84,7 +87,7 @@ pub async fn run(
     let script = format!(
         "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\" \"$0\"' EXIT\n\
          echo {p} | base64 -d > \"$d/provision.sh\"; echo {w} | base64 -d > \"$d/watchdog.mjs\"\n\
-         T3FLEET_SECRET={s} bash \"$d/provision.sh\" {v} {sleep} {snapshot} {mint} {name} {sandbox}\n",
+         T3FLEET_SECRET={s} bash \"$d/provision.sh\" {v} {sleep} {snapshot} {mint} {name} {sandbox} {provider}\n",
         p = b64(PROVISION_SH),
         w = b64(WATCHDOG_MJS),
         v = shell_word(t3_version.unwrap_or("-"))?,
@@ -94,6 +97,7 @@ pub async fn run(
         mint = u8::from(mint_upstream_token),
         name = shell_word(name)?,
         sandbox = shell_word(sandbox_id)?,
+        provider = boat.kind().as_str(),
     );
     let name = format!("t3fleet-provision-{}.sh", random_token());
     let local = std::env::temp_dir().join(&name);
@@ -117,7 +121,7 @@ pub async fn run(
 /// T3 removes a version no launcher points at when it starts. One per wake: a machine kept awake
 /// across releases would pile them up, as T3 prunes only as it starts; the wake removes the
 /// launcher and installs the version it wants.
-pub async fn stage(boat: &Boat, sandbox_id: &str, t3_version: &str) -> Result<()> {
+pub async fn stage(boat: &Provider, sandbox_id: &str, t3_version: &str) -> Result<()> {
     let script = format!(
         "set -o pipefail; [ -e \"$HOME/.t3fleet/staged/t3\" ] || curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION={v} T3CODE_INSTALL_BIN_DIR=\"$HOME/.t3fleet/staged\" sh",
         v = shell_word(t3_version)?,
@@ -135,14 +139,14 @@ fn shell_word(s: &str) -> Result<&str> {
 
 /// Hosts the T3 server's and the watchdog's ports publicly: their URLs, in that order.
 /// Idempotent: hosting again keeps the URLs.
-pub async fn host(boat: &Boat, sandbox_id: &str) -> Result<(String, String)> {
+pub async fn host(boat: &Provider, sandbox_id: &str) -> Result<(String, String)> {
     tokio::try_join!(boat.host_public(sandbox_id, T3_PORT), boat.host_public(sandbox_id, WATCHDOG_PORT))
 }
 
 /// Creates a new machine end to end. Takes about a minute, most of it Boat and the T3 install.
 /// On failure after `created`, the caller deletes the sandbox.
 pub async fn create(
-    boat: &Boat,
+    boat: &Provider,
     name: &str,
     size: &str,
     t3_version: &str,
@@ -151,11 +155,15 @@ pub async fn create(
     progress: impl Fn(&str),
 ) -> Result<Machine> {
     self::size(size)?;
-    progress("Creating sandbox on Boat");
+    let kind = boat.kind();
+    if kind == Kind::Instabox && size != INSTABOX_SIZE {
+        bail!("instabox machines come in one size, {}", crate::instabox::SPEC);
+    }
+    progress(&format!("Creating the machine on {}", kind.label()));
     let id = boat
-        .create(&sandbox_name(name), size, None)
+        .create(name, size, None)
         .await
-        .context("creating the Boat sandbox")?;
+        .with_context(|| format!("creating the {} machine", kind.label()))?;
     created(&id);
     progress("Installing T3 Code");
     let secret = random_token();
@@ -164,6 +172,7 @@ pub async fn create(
     let (upstream_url, watchdog_url) = host(boat, &id).await?;
     Ok(Machine {
         id: id.clone(),
+        provider: kind,
         sandbox_id: id,
         name: name.to_owned(),
         size: size.to_owned(),
