@@ -78,6 +78,14 @@ fn subdirectory(repository_root: Option<&str>, workspace_root: &str) -> String {
 /// layout on, which is the repository key).
 pub fn clone_destination(target_settings: &Value, project: &Project) -> String {
     let base = target_settings["addProjectBaseDirectory"].as_str().unwrap_or_default().trim();
+    // Unless the machine sets a base: the same place below home as here, so two repositories
+    // with the same name (`home`) don't meet, and paths in docs hold on both.
+    if base.is_empty()
+        && let Some(home) = std::env::var_os("HOME").and_then(|h| h.into_string().ok())
+        && let Some(relative) = mirrored(&project.path, &project.subdirectory, &home)
+    {
+        return format!("~/{relative}");
+    }
     let base = if base.is_empty() {
         "~/".to_owned()
     } else {
@@ -91,6 +99,15 @@ pub fn clone_destination(target_settings: &Value, project: &Project) -> String {
         clone_directory_name(&project.remote_url)
     };
     format!("{base}{folder}")
+}
+
+/// The repository root of `path` (a project `subdirectory` below it), relative to `home`; `None`
+/// outside home.
+fn mirrored(path: &str, subdirectory: &str, home: &str) -> Option<String> {
+    let sub = subdirectory.trim_matches('/');
+    let root = if sub.is_empty() { path } else { path.trim_end_matches('/').strip_suffix(sub)? };
+    let relative = root.strip_prefix(home.trim_end_matches('/'))?.strip_prefix('/')?.trim_end_matches('/');
+    (!relative.is_empty()).then(|| relative.to_owned())
 }
 
 /// T3's `getCloneDirectoryName`: the URL's last path segment without `.git`.
@@ -177,6 +194,15 @@ mod tests {
             clone_destination(&json!({"addProjectBaseDirectory": "~/src", "ghqCloneLayout": true}), &p),
             "~/src/github.com/you/kickstart"
         );
+    }
+
+    #[test]
+    fn mirrors_the_path_below_home() {
+        assert_eq!(mirrored("/Users/me/repos/superfans", "", "/Users/me").as_deref(), Some("repos/superfans"));
+        assert_eq!(mirrored("/Users/me/repos/app/web", "web", "/Users/me/").as_deref(), Some("repos/app"));
+        assert_eq!(mirrored("/srv/app", "", "/Users/me"), None);
+        assert_eq!(mirrored("/Users/me", "", "/Users/me"), None);
+        assert_eq!(mirrored("/Users/meow/app", "", "/Users/me"), None);
     }
 
     #[test]

@@ -145,6 +145,9 @@ upstream_token=""
 if [ "$mint_upstream" = 1 ]; then
   upstream_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3fleet)"
 fi
+# T3 names an environment after its host otherwise, and a sandbox's hostname changes with the
+# node it resumes on.
+"$t3" environment name "$name" >/dev/null 2>&1 || true
 environment_id="$(curl -sf http://127.0.0.1:3773/.well-known/t3/environment | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).environmentId))')"
 ENV_ID="$environment_id" TOK="$upstream_token" node -e '
   const o = { environmentId: process.env.ENV_ID };
