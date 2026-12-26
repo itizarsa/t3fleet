@@ -618,8 +618,14 @@ impl App {
             let machine = self.runtime(record);
             // Before pairing: T3 Code's onboarding needs the descriptor and session right away.
             // On failure the machine's loop primes it again.
-            if let Err(e) = machine.prime().await {
-                tracing::warn!("priming {}: {e:#}", machine.id());
+            // A fresh public URL (instabox's) can take a while to answer the first time: T3
+            // Code shows the dialog's endpoint failing if it asks before then.
+            for attempt in 1..=30 {
+                match machine.prime().await {
+                    Ok(()) => break,
+                    Err(e) if attempt == 30 => tracing::warn!("priming {}: {e:#}", machine.id()),
+                    Err(_) => tokio::time::sleep(std::time::Duration::from_secs(2)).await,
+                }
             }
             self.spawn(machine.clone());
             self.power_poll.notify_one();
