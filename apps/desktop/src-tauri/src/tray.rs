@@ -626,28 +626,23 @@ fn quit_app(handle: AppHandle) {
     handle.exit(0);
 }
 
-/// `brew upgrade` swaps the app under the running one, and brew may not launch apps: a new
-/// executable at this path restarts into it, as apps with their own updater do.
-async fn restart_on_update(handle: AppHandle) {
-    use std::os::unix::fs::MetadataExt;
-    let Ok(exe) = std::env::current_exe() else { return };
-    let inode = |p: &std::path::Path| std::fs::metadata(p).ok().map(|m| m.ino());
-    let Some(running) = inode(&exe) else { return };
-    loop {
-        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-        if inode(&exe).is_some_and(|now| now != running) {
-            // The rest of the bundle lands with the move; the pause covers a copy instead.
-            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-            tracing::info!("{} was replaced: restarting into the new version", exe.display());
-            handle.restart();
-        }
-    }
+/// `~/Library/Logs/t3fleet/app.log`, started afresh past 10 MB.
+fn log_file() -> Option<std::fs::File> {
+    let dir = dirs::home_dir()?.join("Library/Logs/t3fleet");
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("app.log");
+    let big = std::fs::metadata(&path).is_ok_and(|m| m.len() > 10 << 20);
+    std::fs::OpenOptions::new().create(true).append(!big).write(true).truncate(big).open(path).ok()
 }
 
 pub fn run() {
-    tracing_subscriber::fmt()
-        .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
-        .init();
+    let fmt = tracing_subscriber::fmt()
+        .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "info".into()));
+    // Launched from Finder or at login, stderr goes nowhere: the log goes beside the hooks'.
+    match log_file() {
+        Some(file) => fmt.with_ansi(false).with_writer(std::sync::Mutex::new(file)).init(),
+        None => fmt.init(),
+    }
     tauri::Builder::default()
         // Launching t3fleet again, from an app launcher say, shows it.
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| open_panel(handle, None)))
@@ -728,7 +723,7 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             follow_tray_host(app.handle());
             tauri::async_runtime::spawn(init(app.handle().clone()));
-            tauri::async_runtime::spawn(restart_on_update(app.handle().clone()));
+            tauri::async_runtime::spawn(crate::relaunch::watch(app.handle().clone()));
             Ok(())
         })
         .build(tauri::generate_context!())

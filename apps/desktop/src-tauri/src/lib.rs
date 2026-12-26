@@ -9,6 +9,7 @@ pub mod process;
 pub mod projects;
 pub mod provider;
 pub mod proxy;
+mod relaunch;
 pub mod store;
 pub mod t3desktop;
 mod tray;
