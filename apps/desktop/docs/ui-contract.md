@@ -57,6 +57,7 @@ interface MachineView {
   keepAwakeForever: boolean; // kept awake until stopped: no auto sleep
   waiting: boolean; // an agent there waits on the user: resize applies after it next sleeps
   connect: boolean; // T3 Connect is on: the user's phone or a browser reach it with their T3 account
+  provider?: "boat" | "instabox"; // who hosts it; absent: "boat". Picks its sprite: sailboat or floating crate
 }
 
 interface UiState {

@@ -1,11 +1,17 @@
-// Whole pictures from the pixel parts: the sea strip and a row's boat icon. Pure
+// Whole pictures from the pixel parts: the sea strip and a row's machine icon. Pure
 // drawing on a `t` clock, apart from the components that animate them.
-import type { MachineState } from "../types";
+import type { MachineState, Provider } from "../types";
 import { seedOf } from "../machine";
-import { drawBoat, poseFor, type Anchor } from "./boat";
-import { palettes, type Theme } from "./palette";
+import { drawBoat, poseFor, type Anchor, type Pose } from "./boat";
+import { drawBox } from "./box";
+import { palettes, type Palette, type Theme } from "./palette";
 import { CLEAR, hash, ramp, type Px } from "./px";
 import { drawScene } from "./scene";
+
+/** A machine's sprite by its provider: Boat's sailboat, instabox's floating crate. */
+function drawMachine(provider: Provider | undefined, px: Px, cx: number, wy: number, pal: Palette, pose: Pose, t: number) {
+  return (provider === "instabox" ? drawBox : drawBoat)(px, cx, wy, pal, pose, t);
+}
 
 /** The sea strip's size in CSS px. */
 const STRIP_W = 380;
@@ -55,7 +61,7 @@ export function seaFor(n: number, dpr: number): Sea {
  * Draws `sea` with `boats` at `t` seconds (`null`: reduced motion's still frame) into a
  * `sea.w`×`sea.h` buffer. Returns where each boat's mast top sits, in scene pixels, for its tag.
  */
-export function paintSea(px: Px, sea: Sea, theme: Theme, boats: { key: string; state: MachineState }[], t: number | null) {
+export function paintSea(px: Px, sea: Sea, theme: Theme, boats: { key: string; state: MachineState; provider?: Provider }[], t: number | null) {
   const pal = palettes[theme];
   const time = t ?? 0;
   drawScene(px, 2 / sea.scale, pal, theme, time);
@@ -63,7 +69,7 @@ export function paintSea(px: Px, sea: Sea, theme: Theme, boats: { key: string; s
   // back row first so nearer boats overlap farther ones
   const order = boats.map((b, i) => ({ b, s: sea.boats[i] })).sort((a, z) => a.s.wy - z.s.wy);
   for (const { b, s } of order) {
-    anchors.set(b.key, drawBoat(px, s.cx, s.wy, pal, poseFor(b.state, t, seedOf(b.key), s.room), time));
+    anchors.set(b.key, drawMachine(b.provider, px, s.cx, s.wy, pal, poseFor(b.state, t, seedOf(b.key), s.room), time));
   }
   return anchors;
 }
@@ -72,8 +78,8 @@ export const ICON_W = 24;
 export const ICON_H = 21;
 const WATERLINE = 17;
 
-/** Draws an `ICON_W`×`ICON_H` boat on its own patch of water at `t` seconds (`null`: still frame). */
-export function paintBoatIcon(px: Px, theme: Theme, state: MachineState, seed: number, t: number | null) {
+/** Draws an `ICON_W`×`ICON_H` machine sprite on its own patch of water at `t` seconds (`null`: still frame). */
+export function paintMachineIcon(px: Px, theme: Theme, provider: Provider | undefined, state: MachineState, seed: number, t: number | null) {
   const pal = palettes[theme];
   const time = t ?? 0;
   px.fill(CLEAR);
@@ -87,5 +93,5 @@ export function paintBoatIcon(px: Px, theme: Theme, state: MachineState, seed: n
       px.set(x, y, ramp(pal.water, idx / (pal.water.length - 1), x, y));
     }
   }
-  drawBoat(px, ICON_W / 2, WATERLINE, pal, poseFor(state, t, seed, 0), time);
+  drawMachine(provider, px, ICON_W / 2, WATERLINE, pal, poseFor(state, t, seed, 0), time);
 }

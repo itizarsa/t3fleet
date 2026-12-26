@@ -27,7 +27,7 @@ import {
   type LoginAction,
 } from "../machine";
 import { AgentName } from "./AgentLogos";
-import { BoatIcon } from "./BoatIcon";
+import { MachineIcon } from "./MachineIcon";
 import { DeleteErrorNote, Dots, useArmed, useDetail, useEscape, useSecsLeft } from "./common";
 import { Icon } from "./Icons";
 import { ProjectPicker } from "./ProjectPicker";
@@ -145,7 +145,7 @@ function Glance({ m, size, d }: { m: MachineView; size: Size | undefined; d: Det
     <section className="glance" aria-label={`${m.name}: ${detail}`}>
       <div className="glance-top">
         <div className="glance-boat">
-          <BoatIcon state={m.state} seed={seedOf(machineKey(m))} />
+          <MachineIcon provider={m.provider} state={m.state} seed={seedOf(machineKey(m))} />
         </div>
         <div className="glance-text">
           <span className="glance-state">

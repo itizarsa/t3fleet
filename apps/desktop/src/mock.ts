@@ -82,6 +82,16 @@ const seedMachines: MachineView[] = [
     paired: true,
     ...agents(false),
   }),
+  machine({
+    id: "ib_5c3e",
+    name: "microvm",
+    size: "small",
+    state: "working",
+    detail: "Working · 1 thread",
+    paired: true,
+    provider: "instabox",
+    projects: [onMachine("acme", "github.com/you/acme")],
+  }),
   machine({ id: "sb_02bb", name: "scratch", size: "small", state: "idle", detail: "Idle · not in T3 Code yet", paired: false }),
 ];
 

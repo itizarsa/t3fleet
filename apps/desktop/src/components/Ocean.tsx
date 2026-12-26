@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
-import type { MachineState } from "../types";
+import type { MachineState, Provider } from "../types";
 import { useAnimation, useDevicePixelRatio, useReducedMotion, useTheme } from "../pixel/clock";
 import { Px } from "../pixel/px";
 import { paintSea, seaFor } from "../pixel/paint";
@@ -9,6 +9,8 @@ export interface OceanBoat {
   key: string;
   name: string;
   state: MachineState;
+  /** picks the sprite; absent: "boat" */
+  provider?: Provider;
   /** tag text instead of the state word */
   label?: string;
   /** clickable (opens its details) */
@@ -45,7 +47,7 @@ export function Ocean({ boats, active, compact, onPick, children }: Props) {
   const showAllTags = boats.length <= 4;
   const activeIndex = boats.findIndex((b) => b.key === active);
 
-  const signature = boats.map((b) => `${b.key}:${b.state}`).join("|");
+  const signature = boats.map((b) => `${b.key}:${b.state}:${b.provider}`).join("|");
 
   useAnimation(
     (t) => {

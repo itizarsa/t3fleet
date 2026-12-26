@@ -1,11 +1,11 @@
 import { useRef } from "react";
-import type { MachineState } from "../types";
+import type { MachineState, Provider } from "../types";
 import { useAnimation, useTheme } from "../pixel/clock";
-import { ICON_H, ICON_W, paintBoatIcon } from "../pixel/paint";
+import { ICON_H, ICON_W, paintMachineIcon } from "../pixel/paint";
 import { Px } from "../pixel/px";
 
-/** A machine's boat on its own patch of water, for list rows. */
-export function BoatIcon({ state, seed }: { state: MachineState; seed: number }) {
+/** A machine's sprite (by provider) on its own patch of water, for list rows. */
+export function MachineIcon({ provider, state, seed }: { provider?: Provider; state: MachineState; seed: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const buffer = useRef<Px | null>(null);
   const theme = useTheme();
@@ -15,10 +15,10 @@ export function BoatIcon({ state, seed }: { state: MachineState; seed: number })
       const ctx = canvas.current?.getContext("2d");
       if (!ctx) return;
       const px = (buffer.current ??= new Px(ICON_W, ICON_H));
-      paintBoatIcon(px, theme, state, seed, t);
+      paintMachineIcon(px, theme, provider, state, seed, t);
       px.blit(ctx);
     },
-    [theme, state, seed],
+    [theme, provider, state, seed],
   );
 
   return <canvas ref={canvas} width={ICON_W} height={ICON_H} className="boat-icon" aria-hidden />;

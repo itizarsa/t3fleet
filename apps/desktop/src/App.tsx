@@ -114,6 +114,7 @@ function Ready({ state, toast }: { state: UiState; toast: (t: string, tone?: "er
       key: machineKey(m),
       name: m.name,
       state: m.state,
+      provider: m.provider,
       pickable: canOpen(m),
     }));
     if (view === "new") list.push({ key: "__draft", name: draftName, state: "creating", label: draftName || "new" });

@@ -15,7 +15,7 @@ import {
   type MenuItem,
 } from "../machine";
 import { AgentName } from "./AgentLogos";
-import { BoatIcon } from "./BoatIcon";
+import { MachineIcon } from "./MachineIcon";
 import { DeleteErrorNote, Dots, useArmed, useDetail } from "./common";
 import { Icon } from "./Icons";
 
@@ -75,7 +75,7 @@ export function MachineRow({
       onFocus={() => onHover(key)}
       onBlur={() => onHover(null)}
     >
-      <BoatIcon state={m.state} seed={seedOf(key)} />
+      <MachineIcon provider={m.provider} state={m.state} seed={seedOf(key)} />
       <div className="row-text">
         <div className="row-title">
           {onOpen ? (
