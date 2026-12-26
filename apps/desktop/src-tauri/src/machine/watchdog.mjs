@@ -1,4 +1,4 @@
-// t3boat watchdog. Runs on the Boat sandbox next to the T3 server and stops the sandbox once no
+// t3fleet watchdog. Runs on the Boat sandbox next to the T3 server and stops the sandbox once no
 // agent works and nobody used it for `sleepAfterSecs`. It lives here, not on the laptop, so
 // machines finish their work and then sleep even when the laptop is closed.
 //
@@ -7,7 +7,7 @@
 // and acks, and the watchdog stops on its next tick, after its usual checks.
 //
 // The disk is saved as a Boat snapshot at every sleep: Boat deletes a stopped sandbox's disk
-// after 14 days, the saved snapshot stays, and t3boat restores the machine from it. An ack hands
+// after 14 days, the saved snapshot stays, and t3fleet restores the machine from it. An ack hands
 // the save to the laptop app, which makes it from the stopped sandbox and bills nothing. Without
 // one by the end of a grace period (laptop gone, its capture failed) the watchdog saves it
 // first, awake, then stops on a later tick. Only one save of its own runs at a time, and none
@@ -21,15 +21,15 @@ import { availableParallelism, homedir, userInfo } from "node:os";
 import { join } from "node:path";
 
 const HOME = homedir();
-const CONFIG_PATH = join(HOME, ".t3boat", "config.json");
+const CONFIG_PATH = join(HOME, ".t3fleet", "config.json");
 // On disk, so it survives watchdog restarts (upgrades); a stop ends it (see BOOT_ID).
-const KEEP_AWAKE_PATH = join(HOME, ".t3boat", "keep-awake-until");
+const KEEP_AWAKE_PATH = join(HOME, ".t3fleet", "keep-awake-until");
 const MAX_KEEP_AWAKE_MINUTES = 24 * 60;
 const DB_PATH = join(HOME, ".t3", "userdata", "statev2.sqlite");
 const T3_ORIGIN = "http://127.0.0.1:3773";
 const SETTINGS_PATH = join(HOME, ".t3", "userdata", "settings.json");
 // provision.sh's: Claude with Boat's Claude credential.
-const CLAUDE_LAUNCHER = join(HOME, ".t3boat", "claude");
+const CLAUDE_LAUNCHER = join(HOME, ".t3fleet", "claude");
 // Boat changes the credential whenever the account's changes, and on every resume.
 const CLAUDE_ROUTE_EVERY_MS = 60_000;
 const PORT = 3774;
@@ -164,12 +164,12 @@ function setKeepAwake(minutes) {
 // time stays behind in T3's rows after it ran.
 const DUE_SOON_MS = 5 * 60_000;
 const OVERDUE_MS = 2 * 60_000;
-/** When T3 next starts work on its own, ms since epoch; null for never. t3boat wakes the machine for it. */
+/** When T3 next starts work on its own, ms since epoch; null for never. t3fleet wakes the machine for it. */
 let nextDueAt = null;
 const dueSoon = () => nextDueAt !== null && nextDueAt - Date.now() < DUE_SOON_MS;
 
-// Events only a person causes, from any client: T3 Code through t3boat, but also a phone or
-// another computer through T3 Connect, which t3boat never sees.
+// Events only a person causes, from any client: T3 Code through t3fleet, but also a phone or
+// another computer through T3 Connect, which t3fleet never sees.
 const PERSON_EVENTS = [
   "thread.created",
   "thread.visit-recorded",
@@ -524,8 +524,8 @@ function setClaudeBinary(launcher) {
   instances.claudeAgent = { ...claude, config: launcher ? { ...config, binaryPath: CLAUDE_LAUNCHER } : config };
   settings.providerInstances = instances;
   // Renamed into place: T3 never reads it half written.
-  writeFileSync(`${SETTINGS_PATH}.t3boat`, JSON.stringify(settings, null, 2), { mode });
-  renameSync(`${SETTINGS_PATH}.t3boat`, SETTINGS_PATH);
+  writeFileSync(`${SETTINGS_PATH}.t3fleet`, JSON.stringify(settings, null, 2), { mode });
+  renameSync(`${SETTINGS_PATH}.t3fleet`, SETTINGS_PATH);
   log(launcher ? "Claude starts with Boat's credential" : "Claude starts on its own");
 }
 

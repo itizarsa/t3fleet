@@ -1,4 +1,4 @@
-//! A browser sign-in t3boat runs on a machine (an agent's, or T3 Connect's): one at a time, shown
+//! A browser sign-in t3fleet runs on a machine (an agent's, or T3 Connect's): one at a time, shown
 //! on the machine while it runs, kept awake meanwhile, and cancellable. Its job on the machine is
 //! stopped when it ends any other way than done.
 

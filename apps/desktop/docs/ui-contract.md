@@ -35,14 +35,14 @@ interface MachineView {
   agents: { instanceId: string; name: string; signedIn: boolean; canSignIn: boolean }[];
                        // its agents whose sign-in is known. instanceId: T3's provider instance id,
                        // what sign_in_agent takes; name: T3's display name, the user's to edit: only
-                       // for showing; canSignIn: t3boat can sign it in, i.e. T3's default Claude and
+                       // for showing; canSignIn: t3fleet can sign it in, i.e. T3's default Claude and
                        // Codex instances (instanceId "claudeAgent", "codex") → Sign in, else "signed out".
                        // Sign in → sign_in_agent: the vendor's own login runs on the machine, the
                        // browser opens, the user authorizes, done.
   needsSignIn: boolean; // no agent there is signed in (one T3 can't tell counts as maybe signed in), and
-                       // t3boat can sign one in: the row offers those with canSignIn
+                       // t3fleet can sign one in: the row offers those with canSignIn
   login: { instanceId: string | null; name: string; step: "waking" | "starting" | "browser" | "finishing" } | null;
-                       // a sign-in t3boat runs there (sign_in_agent, turn_on_connect): instanceId =
+                       // a sign-in t3fleet runs there (sign_in_agent, turn_on_connect): instanceId =
                        // the agent's (match rows by it), null for T3 Connect; name = the agent's
                        // display name or "T3 Connect", only for showing; step: "Waking…", "Opening sign-in…", then
                        // "Approve in browser…" once its page is open, then "Finishing…" once
@@ -50,7 +50,7 @@ interface MachineView {
                        // One at a time per machine; it does not lock the machine's other controls
   t3Version: string;   // T3 server version on the machine, e.g. "0.0.21"; "" while unknown
   projects: { title: string; repoKey: string | null; status: string | null }[];
-                       // its T3 projects as last seen (never wakes it), then those t3boat is adding:
+                       // its T3 projects as last seen (never wakes it), then those t3fleet is adding:
                        // status = clone progress in T3's words ("Receiving objects · 42%"), null once
                        // there. repoKey = T3's repository key. Paired with none → "No projects yet · Add one"
   keepAwakeUntil: number | null; // when a "keep awake" runs out (unix ms); null when off or until stopped
@@ -72,7 +72,7 @@ interface UiState {
   settings: { startAtLogin: boolean };
   sizes: { id: string; spec: string; hourly: number }[]; // e.g. {id:"small", spec:"2 vCPU · 4 GB", hourly:0.018}
   mcp: { claudeCode: boolean | null; codex: boolean | null };
-                                   // t3boat registered as an MCP server in that CLI; null = CLI not installed
+                                   // t3fleet registered as an MCP server in that CLI; null = CLI not installed
                                    // (Settings → "Coding agents" disables its button with a hint)
 }
 ```
@@ -97,7 +97,7 @@ interface MachineDetails {
 |---|---|---|
 | `get_state` | – | |
 | `create_machine` | `{ name, size, projects? }` | resolves when done (~1 min); a `creating` row shows progress meanwhile; at the end T3 Code shows its own "Add backend?" dialog. `projects`: `local_projects` ids, added one after another once it is up (progress in `projects`; a failure notifies) |
-| `local_projects` | – | → `{ id, title, path, repoKey, icon: string \| null }[]`: this computer's T3 Code projects that have a git remote (what T3's own "Add to another machine" accepts), pinned first then most recent, read from T3 Code's server with t3boat's own session. `icon`: favicon as a `data:` URL, null if none (UI shows a letter tile). A project counts as on a machine when one of its `projects` has the same `repoKey` |
+| `local_projects` | – | → `{ id, title, path, repoKey, icon: string \| null }[]`: this computer's T3 Code projects that have a git remote (what T3's own "Add to another machine" accepts), pinned first then most recent, read from T3 Code's server with t3fleet's own session. `icon`: favicon as a `data:` URL, null if none (UI shows a letter tile). A project counts as on a machine when one of its `projects` has the same `repoKey` |
 | `add_project` | `{ id, projectId }` | adds that project the way T3 Code's "Add to another machine" does: `projectClone.start` on the machine (clone over HTTPS from its remote, registered as a T3 project, progress in T3 Code too), then its `.env` files via `projects.writeFile`. Resolves once cloned; not a tracked action, the machine's `projects` show progress. A clone the git host refuses rejects with a pointer to T3 Code's Settings → Source control for that machine |
 | `wake_machine` | `{ id }` | tries again even right after a failed wake |
 | `sleep_machine` | `{ id }` | rejects with "an agent is working" mid-turn; a run waiting only on the user does sleep, an approval it waits on expires if the resume is cold |
@@ -111,7 +111,7 @@ interface MachineDetails {
 | `delete_machine` | `{ id, discard? }` | permanent; UI must confirm first. Rejects while an agent or build works on it, or while its state can't be told yet (e.g. mid-wake); then offer "Delete anyway" = `discard: true`. An agent there waiting on the user doesn't stop it. T3 Code cannot be told to forget a backend, so deleting a paired machine brings T3 Code to the front with a notification naming the entry to remove under Settings → Environments. Its local port is never given to another machine, so that entry can't reach one. Resolves once the machine is gone here; its sandbox and snapshot are deleted on Boat in the background until Boat confirms (retried, also across launches) |
 | `latest_thread` | `{ id }` | → thread id or null: the machine's most recent non-subagent thread; never wakes it. The details footer reads “Open last thread in T3 Code” (“Open T3 Code” if none) and calls `open_machine` with that id |
 | `get_machine_details` | `{ id }` | → `MachineDetails`; should work while asleep (from cache / Boat API, without waking it). Rejection = toast, last data stays |
-| `add_mcp` | `{ client }` | `"claudeCode" \| "codex"`: registers t3boat as an MCP server in that CLI's config so its agents can control t3boat; resolves when done, then `UiState.mcp[client]` is `true` |
+| `add_mcp` | `{ client }` | `"claudeCode" \| "codex"`: registers t3fleet as an MCP server in that CLI's config so its agents can control t3fleet; resolves when done, then `UiState.mcp[client]` is `true` |
 | `update_settings` | `{ settings }` | full settings object |
 | `setup_action` | `{ action }` | `"installBoat" \| "signInBoat" \| "installT3" \| "recheck"` |
 | `quit_app` | – | |

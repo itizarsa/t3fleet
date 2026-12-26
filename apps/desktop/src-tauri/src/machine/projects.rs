@@ -16,11 +16,11 @@ const CLONE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MachineProject {
-    /// T3's project id on the machine; while t3boat adds it, the local project's id.
+    /// T3's project id on the machine; while t3fleet adds it, the local project's id.
     pub id: String,
     pub title: String,
     pub repo_key: Option<String>,
-    /// Set while t3boat adds it: how far that is, as T3 Code words clone progress.
+    /// Set while t3fleet adds it: how far that is, as T3 Code words clone progress.
     pub status: Option<String>,
 }
 

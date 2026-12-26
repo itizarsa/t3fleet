@@ -80,9 +80,9 @@ pub struct MachineView {
     pub paired: bool,
     /// Its agents whose sign-in is known.
     pub agents: Vec<AgentLogin>,
-    /// No agent there is signed in: it needs one of those t3boat can sign in.
+    /// No agent there is signed in: it needs one of those t3fleet can sign in.
     pub needs_sign_in: bool,
-    /// The browser sign-in t3boat runs there.
+    /// The browser sign-in t3fleet runs there.
     pub login: Option<crate::machine::login::LoginView>,
     /// Empty while unknown.
     pub t3_version: String,
@@ -207,7 +207,7 @@ impl App {
         events: mpsc::UnboundedSender<Event>,
     ) -> Result<Arc<Self>> {
         let store = Store::new(&data_dir);
-        let state = store.load().context("reading t3boat state")?;
+        let state = store.load().context("reading t3fleet state")?;
         let sandboxes = state.pending_sandboxes.into_iter().map(|s| Doomed { sandbox: Some(s), snapshot: None });
         // A machine saved meanwhile owns its sandbox and snapshot.
         let doomed: Vec<Doomed> = state
@@ -438,7 +438,7 @@ impl App {
             p.told = true;
             self.shared.notify(
                 "Boat hasn't confirmed a delete",
-                format!("The {what} {key} may still be on Boat. t3boat keeps trying; `{cmd} {key}` deletes it by hand."),
+                format!("The {what} {key} may still be on Boat. t3fleet keeps trying; `{cmd} {key}` deletes it by hand."),
             );
         }
         false
@@ -461,7 +461,7 @@ impl App {
             if let Err(e) = proxy::serve(proxy_machine.clone()).await {
                 tracing::error!("proxy on port {port} failed: {e:#}");
                 proxy_machine.shared.notify(
-                    "t3boat",
+                    "t3fleet",
                     format!("{} cannot listen on port {port}: {e}", proxy_machine.record().name),
                 );
             }
@@ -862,7 +862,7 @@ pub struct AgentLogin {
     pub instance_id: String,
     pub name: String,
     pub signed_in: bool,
-    /// t3boat can sign it in there.
+    /// t3fleet can sign it in there.
     pub can_sign_in: bool,
 }
 
@@ -1090,7 +1090,7 @@ esac
             sandbox: sandbox.map(Into::into),
             snapshot: snapshot.map(Into::into),
         };
-        let dir = std::env::temp_dir().join(format!("t3boat-reaper-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("t3fleet-reaper-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("boat");
@@ -1130,7 +1130,7 @@ esac
         let all = vec![
             pair(Some("bx_a"), Some("snap-a")),
             pair(Some("bx_stuck"), Some("snap-b")),
-            pair(Some("bx_new"), Some("t3boat-new-bx-new")),
+            pair(Some("bx_new"), Some("t3fleet-new-bx-new")),
             pair(Some("bx_ghost"), None),
         ];
         assert_eq!(doomed(), all, "all kept after refused deletes and a failed list");
@@ -1143,8 +1143,8 @@ esac
         std::fs::write(dir.join("up"), "").unwrap();
         app.reaper.notify_one();
         until("ghost and new confirmed", || doomed().len() == 3).await;
-        assert_eq!(doomed()[2], pair(None, Some("t3boat-new-bx-new")));
-        assert!(ran("snapshot rm t3boat-new-bx-new"));
+        assert_eq!(doomed()[2], pair(None, Some("t3fleet-new-bx-new")));
+        assert!(ran("snapshot rm t3fleet-new-bx-new"));
         assert!(dir.join("bx_a-gone").exists());
         assert!(!ran("snapshot rm snap-a"), "kept until Boat's list confirms its sandbox gone");
 

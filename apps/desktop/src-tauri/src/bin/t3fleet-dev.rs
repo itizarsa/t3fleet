@@ -3,22 +3,22 @@
 //! keep <id> [minutes] (keep awake; none: until stopped, 0 ends it) | connect <id> | delete <id> | costs
 
 use std::sync::Arc;
-use t3boat_lib::app::{self, App, Setup};
-use t3boat_lib::machine::Event;
+use t3fleet_lib::app::{self, App, Setup};
+use t3fleet_lib::machine::Event;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "info,t3boat_lib=debug".into()))
+        .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "info,t3fleet_lib=debug".into()))
         .init();
     let (setup, boat, t3) = app::check_setup().await;
     if setup != Setup::Ready {
         anyhow::bail!("setup incomplete: {setup:?}");
     }
-    let dir = std::env::var("T3BOAT_DATA_DIR")
+    let dir = std::env::var("T3FLEET_DATA_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| dirs::data_dir().unwrap().join("t3boat-dev"));
+        .unwrap_or_else(|_| dirs::data_dir().unwrap().join("t3fleet-dev"));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let app = App::new(boat.unwrap(), t3.unwrap(), dir, tx)?;
     let saver = app.clone();
@@ -60,7 +60,7 @@ async fn command(app: &Arc<App>, words: &[String]) -> anyhow::Result<()> {
         }
         Some("pair") => app.pair(&*app.machine(&arg(1))?)?,
         Some("upgrade") => app.machine(&arg(1))?.upgrade_if_needed().await?,
-        Some("wake") => app.machine(&arg(1))?.ensure_awake("t3boat-dev").await?,
+        Some("wake") => app.machine(&arg(1))?.ensure_awake("t3fleet-dev").await?,
         Some("sleep") => app.machine(&arg(1))?.sleep_now().await?,
         Some("connect") => app.machine(&arg(1))?.turn_on_connect().await?,
         Some("keep") => app.machine(&arg(1))?.keep_awake(words.get(2).map(|m| m.parse()).transpose()?).await?,

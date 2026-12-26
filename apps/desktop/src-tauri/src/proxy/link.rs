@@ -144,7 +144,7 @@ fn handshake(m: &Arc<MachineRuntime>, body: &[u8]) -> Option<Response> {
             let result = json!({
                 "protocolVersion": msg["params"]["protocolVersion"],
                 "capabilities": {},
-                "serverInfo": {"name": "t3boat", "version": env!("CARGO_PKG_VERSION")},
+                "serverInfo": {"name": "t3fleet", "version": env!("CARGO_PKG_VERSION")},
             });
             Some((session, Json(json!({"jsonrpc": "2.0", "id": msg["id"], "result": result}))).into_response())
         }

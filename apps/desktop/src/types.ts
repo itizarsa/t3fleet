@@ -23,7 +23,7 @@ export interface MachineView {
   paired: boolean;
   agents: AgentLogin[]; // its agents whose sign-in is known
   needsSignIn: boolean; // no agent there is signed in: offer a sign-in for those it `canSignIn`
-  login: MachineLogin | null; // a browser sign-in t3boat runs there
+  login: MachineLogin | null; // a browser sign-in t3fleet runs there
   t3Version: string; // "" while unknown
   projects: MachineProject[]; // its T3 projects as last seen (never wakes it), then those being added
   keepAwakeUntil: number | null; // when a "keep awake" runs out (unix ms); null when off or until stopped
@@ -40,10 +40,10 @@ export interface AgentRef {
 
 export interface AgentLogin extends AgentRef {
   signedIn: boolean;
-  canSignIn: boolean; // t3boat can sign it in there (T3's default Claude and Codex)
+  canSignIn: boolean; // t3fleet can sign it in there (T3's default Claude and Codex)
 }
 
-/** A sign-in t3boat runs on a machine: an agent's (`instanceId` as in `agents`), or T3 Connect's (`instanceId` null). */
+/** A sign-in t3fleet runs on a machine: an agent's (`instanceId` as in `agents`), or T3 Connect's (`instanceId` null). */
 export interface MachineLogin {
   instanceId: string | null;
   name: string; // the agent's display name, or "T3 Connect"
@@ -52,10 +52,10 @@ export interface MachineLogin {
 }
 
 export interface MachineProject {
-  id: string; // T3's project id on the machine; while t3boat adds it, the local project's id
+  id: string; // T3's project id on the machine; while t3fleet adds it, the local project's id
   title: string;
   repoKey: string | null; // T3's repository key: the same repo has it on every machine
-  status: string | null; // set while t3boat adds it: clone progress as T3 Code words it
+  status: string | null; // set while t3fleet adds it: clone progress as T3 Code words it
 }
 
 /** A T3 Code project on this computer that can go to a machine (it has a git remote). */

@@ -6,7 +6,7 @@ const STEPS: { id: Exclude<Setup, "starting" | "ready">; title: string; body: st
   {
     id: "installBoat",
     title: "Install the Boat CLI",
-    body: "t3boat uses it to run machines on your Boat account.",
+    body: "t3fleet uses it to run machines on your Boat account.",
     button: "Install Boat CLI",
     busy: "Installing",
   },
@@ -20,7 +20,7 @@ const STEPS: { id: Exclude<Setup, "starting" | "ready">; title: string; body: st
   {
     id: "installT3",
     title: "Install T3 Code",
-    body: "Your agents' chats live there. t3boat adds machines to it.",
+    body: "Your agents' chats live there. t3fleet adds machines to it.",
     button: "Install T3 Code",
     busy: "Installing",
   },

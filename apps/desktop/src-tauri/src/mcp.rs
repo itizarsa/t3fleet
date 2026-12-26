@@ -1,4 +1,4 @@
-//! MCP server so coding agents on this computer (Claude Code, Codex) can drive t3boat:
+//! MCP server so coding agents on this computer (Claude Code, Codex) can drive t3fleet:
 //! streamable HTTP on loopback, one JSON response per request. Local processes are trusted
 //! (they could run the Boat CLI anyway); Host and Origin checks keep web pages out.
 
@@ -23,14 +23,14 @@ use crate::process::command;
 use tokio::sync::OnceCell;
 
 pub const MCP_PORT: u16 = 47730;
-const NAME: &str = "t3boat";
+const NAME: &str = "t3fleet";
 const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 const DEFAULT_PROTOCOL_VERSION: &str = "2025-06-18";
 /// Longer calls answer early and finish in the background, staying under clients' tool
 /// timeouts (Codex: 60 s).
 const WAIT: Duration = Duration::from_secs(40);
 
-const INSTRUCTIONS: &str = "t3boat runs remote T3 Code machines (Boat sandboxes) for the user. \
+const INSTRUCTIONS: &str = "t3fleet runs remote T3 Code machines (Boat sandboxes) for the user. \
 Machines sleep on their own when no agent works and wake when used; the user pays per minute awake. \
 Address a machine by its name or id from list_machines. \
 add_project puts one of the user's projects on a machine, as T3 Code's own \"Add to another machine\" \
@@ -179,7 +179,7 @@ fn tool_list() -> Value {
     json!([
         tool(
             "list_machines",
-            "Lists the user's t3boat machines with id, size, state (working | idle | asleep | waking | \
+            "Lists the user's t3fleet machines with id, size, state (working | idle | asleep | waking | \
              sleeping | creating | missing | unknown (still checking)) and a detail line, why its last wake failed (wakeError), its agents \
              by instanceId and whether each is signed in there (agents), whether it needs a sign-in, as no agent there is \
              (needsSignIn), a sign-in running there (login), its T3 version (t3Version), its T3 projects (with progress while one \
@@ -273,7 +273,7 @@ fn tool_list() -> Value {
              browser) reach it with their T3 account. Opens T3's sign-in page in the user's browser on \
              this computer; the user must approve it there, so tell them to. Restarts T3 on the \
              machine, so it refuses while an agent works there or waits on the user. A sleeping machine still wakes only \
-             through t3boat on this computer.",
+             through t3fleet on this computer.",
             json!({ "machine": machine }),
             &["machine"],
         ),
@@ -557,7 +557,7 @@ mod tests {
         let r = rpc("initialize", json!({ "protocolVersion": "2025-03-26" })).await;
         assert_eq!(r["id"], 7);
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(r["result"]["serverInfo"]["name"], "t3boat");
+        assert_eq!(r["result"]["serverInfo"]["name"], "t3fleet");
         assert_eq!(r["result"]["capabilities"], json!({ "tools": {} }));
         let r = rpc("initialize", json!({ "protocolVersion": "1999-01-01" })).await;
         assert_eq!(r["result"]["protocolVersion"], DEFAULT_PROTOCOL_VERSION);

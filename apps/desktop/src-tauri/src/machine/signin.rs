@@ -17,7 +17,7 @@ const URL_TIMEOUT: Duration = Duration::from_secs(30);
 /// Cancel ends it sooner.
 const AUTHORIZE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// On the machine: the page's address passes through a pipe here, and the CLI's output to a log.
-const LOGIN_DIR: &str = "/tmp/t3boat-login";
+const LOGIN_DIR: &str = "/tmp/t3fleet-login";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Agent {
@@ -55,7 +55,7 @@ impl Agent {
     }
 }
 
-/// No agent there is signed in, and t3boat can sign one in: one is enough to work there, and one
+/// No agent there is signed in, and t3fleet can sign one in: one is enough to work there, and one
 /// whose status T3 can't tell may well be.
 pub fn needs_sign_in(agents: &[AgentProvider]) -> bool {
     agents.iter().all(|a| a.status == "unauthenticated")
@@ -174,14 +174,14 @@ mod tests {
         let needs = |list: &[(&str, &str)]| needs_sign_in(&agents(list));
         // Claude alone is enough: Codex is no nag.
         assert!(!needs(&[("claudeAgent", "authenticated"), ("codex", "unauthenticated")]));
-        // An agent t3boat can't sign in counts as signed in, and one T3 can't tell may be.
+        // An agent t3fleet can't sign in counts as signed in, and one T3 can't tell may be.
         assert!(!needs(&[("opencode", "authenticated"), ("codex", "unauthenticated")]));
         assert!(!needs(&[("claudeAgent", "unknown"), ("codex", "unauthenticated")]));
-        // None signed in, and only an agent t3boat can't sign in: nothing to offer.
+        // None signed in, and only an agent t3fleet can't sign in: nothing to offer.
         assert!(!needs(&[("claude_work", "unauthenticated")]));
         assert!(needs(&[("claudeAgent", "unauthenticated"), ("claude_work", "unauthenticated"), ("codex", "unauthenticated")]));
         assert!(!needs(&[]));
-        // Only the default instances t3boat signs in.
+        // Only the default instances t3fleet signs in.
         assert_eq!(Agent::from_instance("claudeAgent"), Some(Agent::Claude));
         assert_eq!(Agent::from_instance("claude_work"), None);
     }

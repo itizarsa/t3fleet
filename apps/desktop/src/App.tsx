@@ -38,7 +38,7 @@ export default function App() {
   if (loadError) {
     body = (
       <div className="view center">
-        <p className="lede">Couldn't reach t3boat: {loadError}</p>
+        <p className="lede">Couldn't reach t3fleet: {loadError}</p>
         <button className="btn btn-solid" onClick={retry}>
           Try again
         </button>
@@ -73,7 +73,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 function Brand() {
   return (
     <div className="brand">
-      <span className="brand-name">t3boat</span>
+      <span className="brand-name">t3fleet</span>
     </div>
   );
 }
@@ -82,7 +82,7 @@ function Setup({ state, onError }: { state: UiState; onError: (t: string) => voi
   const act = (action: SetupAction) => call("setup_action", { action }).catch((e) => onError(errorText(e)));
   return (
     <>
-      <Ocean boats={[{ key: "setup", name: "t3boat", state: "creating" }]}>
+      <Ocean boats={[{ key: "setup", name: "t3fleet", state: "creating" }]}>
         <Brand />
       </Ocean>
       <SetupView setup={state.setup} busy={state.setupBusy} signInCode={state.signInCode} onAction={act} />

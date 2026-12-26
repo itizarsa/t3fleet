@@ -1,7 +1,7 @@
 //! T3 Connect: T3's own way for other devices (a phone, a browser) to reach a machine with the
 //! user's T3 account, through a tunnel the machine dials out. It is set up on the machine itself
-//! with T3's `t3 connect login` and `t3 up --connect`, which t3boat runs there: the sign-in page
-//! opens here, and once it is on, t3boat turns on the one setting a sleeping machine needs.
+//! with T3's `t3 connect login` and `t3 up --connect`, which t3fleet runs there: the sign-in page
+//! opens here, and once it is on, t3fleet turns on the one setting a sleeping machine needs.
 
 use super::login::LoginStep;
 use super::MachineRuntime;

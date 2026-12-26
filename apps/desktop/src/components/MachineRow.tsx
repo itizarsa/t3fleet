@@ -51,7 +51,7 @@ export function MachineRow({
   const primary = primaryAction(m);
   const detail = useDetail(m);
   const extra = menuActions(m, sizes);
-  // no agent is signed in there: those t3boat can sign in
+  // no agent is signed in there: those t3fleet can sign in
   const toSignIn = m.needsSignIn ? m.agents.filter((a) => a.canSignIn) : [];
   const [armed, arm] = useArmed(); // two-step confirm for the primary "Remove"
   // "Add a project…" picks from T3 Code's projects in the details view

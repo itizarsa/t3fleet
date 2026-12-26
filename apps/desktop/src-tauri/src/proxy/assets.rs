@@ -132,7 +132,7 @@ mod tests {
     use std::time::Duration;
 
     fn machine_dir() -> PathBuf {
-        std::env::temp_dir().join(format!("t3boat-{:016x}", rand::random::<u64>()))
+        std::env::temp_dir().join(format!("t3fleet-{:016x}", rand::random::<u64>()))
     }
 
     fn answer(chunks: Vec<std::io::Result<Bytes>>) -> Response {

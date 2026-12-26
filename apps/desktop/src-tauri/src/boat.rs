@@ -596,7 +596,7 @@ wait
 "#;
 
     fn fake_boat(name: &str, script: &str, flag: Option<&str>) -> (Boat, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("t3boat-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("t3fleet-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("boat");

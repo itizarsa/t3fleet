@@ -66,7 +66,7 @@ export function SettingsView({ state, onSave, onAddMcp, onQuit, onBack }: Props)
         <div className="setting">
           <span className="caption">mcp</span>
           <span className="setting-name">
-            Let <AgentNames names={CLIENTS.map((c) => c.name)} /> control t3boat
+            Let <AgentNames names={CLIENTS.map((c) => c.name)} /> control t3fleet
           </span>
           <div className="mcp-buttons">
             {CLIENTS.map((c) => {
@@ -121,7 +121,7 @@ export function SettingsView({ state, onSave, onAddMcp, onQuit, onBack }: Props)
           {plan}
         </span>
         <button className="btn btn-sm btn-quiet" onClick={onQuit}>
-          Quit t3boat
+          Quit t3fleet
         </button>
       </div>
     </div>

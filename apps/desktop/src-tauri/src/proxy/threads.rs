@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn sweep_leaves_only_what_is_kept() {
-        let root = std::env::temp_dir().join(format!("t3boat-{:016x}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("t3fleet-{:016x}", rand::random::<u64>()));
         let flags = ThreadFlags::default();
         let kept = path(&root, "a", 2, flags);
         let stale = [

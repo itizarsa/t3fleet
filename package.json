@@ -1,11 +1,10 @@
 {
-  "name": "t3boat",
+  "name": "t3fleet",
   "private": true,
   "workspaces": ["apps/*"],
   "scripts": {
-    "dev": "bun --filter @t3boat/web dev",
-    "dev:desktop": "bun --filter @t3boat/desktop tauri dev",
-    "build": "bun --filter '*' build",
-    "build:desktop": "bun --filter @t3boat/desktop tauri build"
+    "dev": "bun --filter @t3fleet/desktop tauri dev",
+    "build": "bun --filter @t3fleet/desktop tauri build",
+    "install:mac": "scripts/install.sh"
   }
 }

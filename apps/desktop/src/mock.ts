@@ -14,7 +14,7 @@ type Seed = Omit<
   "wakeError" | "countdown" | "agents" | "needsSignIn" | "login" | "t3Version" | "projects" | "keepAwakeUntil" | "keepAwakeForever" | "waiting" | "connect"
 > &
   Partial<Pick<MachineView, "wakeError" | "countdown" | "agents" | "needsSignIn" | "projects" | "connect">>;
-/** T3's default Claude and Codex instances (those t3boat signs in), both signed in or neither. */
+/** T3's default Claude and Codex instances (those t3fleet signs in), both signed in or neither. */
 const agents = (signedIn: boolean): Pick<MachineView, "agents" | "needsSignIn"> => ({
   agents: [
     { instanceId: "claudeAgent", name: "Claude", signedIn, canSignIn: true },

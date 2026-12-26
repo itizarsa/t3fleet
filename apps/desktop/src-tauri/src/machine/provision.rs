@@ -51,14 +51,14 @@ pub fn size(id: &str) -> Result<&'static SizeInfo> {
     SIZES.iter().find(|s| s.id == id).ok_or_else(|| anyhow!("unknown size {id}"))
 }
 
-/// How long a machine stays up after the last agent turn and the last action through t3boat.
+/// How long a machine stays up after the last agent turn and the last action through t3fleet.
 /// Long enough to read a result and type a follow-up without waiting for a wake; a wake soon
 /// after is quick, as Boat usually keeps the stopped VM about 10 minutes.
 pub const SLEEP_AFTER_SECS: u64 = 180;
 
 /// The machine's sandbox, as Boat lists it.
 pub fn sandbox_name(name: &str) -> String {
-    format!("t3boat · {name}")
+    format!("t3fleet · {name}")
 }
 
 /// The saved snapshot replaced at every sleep. Boat deletes a stopped sandbox's
@@ -66,7 +66,7 @@ pub fn sandbox_name(name: &str) -> String {
 /// whoever else uses the Boat account. Boat takes lowercase letters, digits and dashes.
 pub fn snapshot_name(name: &str, machine_id: &str) -> String {
     let id: String = machine_id.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
-    format!("t3boat-{name}-{id}")
+    format!("t3fleet-{name}-{id}")
 }
 
 /// Copies the scripts over as a file (the watchdog secret must not appear in any command line)
@@ -84,7 +84,7 @@ pub async fn run(
     let script = format!(
         "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\" \"$0\"' EXIT\n\
          echo {p} | base64 -d > \"$d/provision.sh\"; echo {w} | base64 -d > \"$d/watchdog.mjs\"\n\
-         T3BOAT_SECRET={s} bash \"$d/provision.sh\" {v} {sleep} {snapshot} {mint} {name} {sandbox}\n",
+         T3FLEET_SECRET={s} bash \"$d/provision.sh\" {v} {sleep} {snapshot} {mint} {name} {sandbox}\n",
         p = b64(PROVISION_SH),
         w = b64(WATCHDOG_MJS),
         v = shell_word(t3_version.unwrap_or("-"))?,
@@ -95,7 +95,7 @@ pub async fn run(
         name = shell_word(name)?,
         sandbox = shell_word(sandbox_id)?,
     );
-    let name = format!("t3boat-provision-{}.sh", random_token());
+    let name = format!("t3fleet-provision-{}.sh", random_token());
     let local = std::env::temp_dir().join(&name);
     crate::store::write_private(&local, script.as_bytes())?;
     let remote = format!("/tmp/{name}");
@@ -113,13 +113,13 @@ pub async fn run(
 
 /// Downloads and unpacks T3 `t3_version` on a running machine without switching to it, so the
 /// wake that moves the machine there only switches and restarts T3: T3's installer keeps each
-/// version apart and skips one already there. Its launcher goes to a folder of t3boat's own, as
+/// version apart and skips one already there. Its launcher goes to a folder of t3fleet's own, as
 /// T3 removes a version no launcher points at when it starts. One per wake: a machine kept awake
 /// across releases would pile them up, as T3 prunes only as it starts; the wake removes the
 /// launcher and installs the version it wants.
 pub async fn stage(boat: &Boat, sandbox_id: &str, t3_version: &str) -> Result<()> {
     let script = format!(
-        "set -o pipefail; [ -e \"$HOME/.t3boat/staged/t3\" ] || curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION={v} T3CODE_INSTALL_BIN_DIR=\"$HOME/.t3boat/staged\" sh",
+        "set -o pipefail; [ -e \"$HOME/.t3fleet/staged/t3\" ] || curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION={v} T3CODE_INSTALL_BIN_DIR=\"$HOME/.t3fleet/staged\" sh",
         v = shell_word(t3_version)?,
     );
     boat.exec_ok(sandbox_id, &script, 600).await.map(drop)

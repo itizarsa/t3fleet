@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # Runs on a Boat sandbox, as `user`. Idempotent; also used to upgrade a machine. A version of `-`
 # upgrades a running machine live: T3 is left as it runs, neither installed nor restarted.
-#   T3BOAT_SECRET=<watchdog-secret> provision.sh <t3-version|-> <sleep-after-secs> <snapshot-name> <mint-upstream-token:0|1> <name> <sandbox-id>
+#   T3FLEET_SECRET=<watchdog-secret> provision.sh <t3-version|-> <sleep-after-secs> <snapshot-name> <mint-upstream-token:0|1> <name> <sandbox-id>
 # Expects watchdog.mjs next to it. Prints one JSON line: {"environmentId", "upstreamToken"?}.
 set -euo pipefail
 
 version="$1" sleep_after="$2" snapshot="$3" mint_upstream="$4" name="$5" sandbox="$6"
-secret="$T3BOAT_SECRET"
+secret="$T3FLEET_SECRET"
 here="$(cd "$(dirname "$0")" && pwd)"
 t3="$HOME/.local/bin/t3"
-boat_dir="$HOME/.t3boat"
+boat_dir="$HOME/.t3fleet"
 units="$HOME/.config/systemd/user"
+# Machines made before the rename from t3boat: retire the old watchdog and keep its state.
+if [ -f "$units/t3boat-watchdog.service" ]; then
+  systemctl --user disable --now t3boat-watchdog.service >/dev/null 2>&1 || true
+  rm -f "$units/t3boat-watchdog.service"
+fi
+[ -d "$HOME/.t3boat" ] && [ ! -e "$boat_dir" ] && mv "$HOME/.t3boat" "$boat_dir"
 mkdir -p "$boat_dir" "$units" "$HOME/.t3/userdata"
 chmod 700 "$boat_dir"
 
@@ -65,7 +71,7 @@ install -m 700 /dev/stdin "$boat_dir/claude.next" <<'SH'
 # Values come back NUL-separated, so any value is safe, in a file: a pipe could be held open by
 # something the profile starts in the background. Unlinked at once, so a killed launcher leaves none.
 # The profile's own output goes nowhere.
-values="$(mktemp "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/t3boat-claude.XXXXXX" 2>/dev/null)" || exec claude "$@"
+values="$(mktemp "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/t3fleet-claude.XXXXXX" 2>/dev/null)" || exec claude "$@"
 exec 3>"$values" 4<"$values"
 rm -f "$values"
 user="$(id -un)"
@@ -107,7 +113,7 @@ fi
 config="$boat_dir/config.json"
 watchdog_token="$(node -e 'try{process.stdout.write(require(process.argv[1]).t3Token||"")}catch{}' "$config")"
 if [ -z "$watchdog_token" ]; then
-  watchdog_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3boat-watchdog --scope orchestration:read)"
+  watchdog_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3fleet-watchdog --scope orchestration:read)"
 fi
 SECRET="$secret" TOKEN="$watchdog_token" SLEEP="$sleep_after" SNAPSHOT="$snapshot" SANDBOX="$sandbox" node -e '
   const e = process.env;
@@ -116,28 +122,28 @@ SECRET="$secret" TOKEN="$watchdog_token" SLEEP="$sleep_after" SNAPSHOT="$snapsho
   }, null, 2), { mode: 0o600 });
 ' "$config"
 install -m 600 "$here/watchdog.mjs" "$boat_dir/watchdog.mjs"
-cat >"$units/t3boat-watchdog.service" <<'UNIT'
+cat >"$units/t3fleet-watchdog.service" <<'UNIT'
 [Unit]
-Description=t3boat watchdog: stops this sandbox when idle
+Description=t3fleet watchdog: stops this sandbox when idle
 After=t3code.service
 
 [Service]
-ExecStart=/bin/bash -lc 'exec node --no-warnings %h/.t3boat/watchdog.mjs'
+ExecStart=/bin/bash -lc 'exec node --no-warnings %h/.t3fleet/watchdog.mjs'
 Restart=always
 RestartSec=5
-StandardOutput=append:%h/.t3boat/watchdog.log
-StandardError=append:%h/.t3boat/watchdog.log
+StandardOutput=append:%h/.t3fleet/watchdog.log
+StandardError=append:%h/.t3fleet/watchdog.log
 
 [Install]
 WantedBy=default.target
 UNIT
 systemctl --user daemon-reload
-systemctl --user enable t3boat-watchdog.service >/dev/null 2>&1
-systemctl --user restart t3boat-watchdog.service
+systemctl --user enable t3fleet-watchdog.service >/dev/null 2>&1
+systemctl --user restart t3fleet-watchdog.service
 
 upstream_token=""
 if [ "$mint_upstream" = 1 ]; then
-  upstream_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3boat)"
+  upstream_token="$("$t3" auth session issue --token-only --ttl 3650d --label t3fleet)"
 fi
 environment_id="$(curl -sf http://127.0.0.1:3773/.well-known/t3/environment | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).environmentId))')"
 ENV_ID="$environment_id" TOK="$upstream_token" node -e '

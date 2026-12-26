@@ -535,7 +535,7 @@ activityRunStatus != null || status ∈ {queued,preparing,starting,running,waiti
 - **`t3 auth session list --json`** and **`t3 auth session revoke <id>`**.
 
 **Recommended design**
-- **Upstream:** the proxy holds one token from `ssh host t3 auth session issue --token-only --ttl 3650d --label t3boat-proxy`.
+- **Upstream:** the proxy holds one token from `ssh host t3 auth session issue --token-only --ttl 3650d --label t3fleet-proxy`.
   - It uses `Authorization: Bearer <tok>` on HTTP requests and on the `/ws` upgrade, so it needs no tickets.
   - Alternatively it can call `POST /api/auth/websocket-ticket/rpc` and use `?wsTicket=`.
   - Always add `orchestrationProtocol=2`, and `frameParts=1` if you want parts.

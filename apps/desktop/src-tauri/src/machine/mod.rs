@@ -205,10 +205,10 @@ pub struct MachineRuntime {
     wake_failure: Mutex<Option<(String, Instant)>>,
     /// Saving the snapshot failing, until a save succeeds.
     save_failure: Mutex<Option<disk::SaveFailure>>,
-    /// Its T3 projects as last read, and those t3boat is adding.
+    /// Its T3 projects as last read, and those t3fleet is adding.
     projects: Mutex<Vec<projects::MachineProject>>,
     adding: Mutex<Vec<projects::MachineProject>>,
-    /// The browser sign-in t3boat runs there.
+    /// The browser sign-in t3fleet runs there.
     login: Mutex<Option<login::Login>>,
 }
 
@@ -1207,7 +1207,7 @@ impl MachineRuntime {
                                     if !std::mem::replace(&mut overdue_stop_told, true) {
                                         self.shared.notify(
                                             format!("{} didn't go to sleep on its own", self.record().name),
-                                            "t3boat put it to sleep from this Mac. Its own stop failed; with this Mac off it may keep running.",
+                                            "t3fleet put it to sleep from this Mac. Its own stop failed; with this Mac off it may keep running.",
                                         );
                                     }
                                 }
@@ -1350,7 +1350,7 @@ esac
 
     /// Wakes a sleeping machine on T3 `on` and scripts `revision`, with T3 Code on `desktop`.
     async fn wake(test: &str, on: &str, revision: &str, desktop: &str, busy: bool) -> Woken {
-        let dir = std::env::temp_dir().join(format!("t3boat-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("t3fleet-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("machine")).unwrap();
         for (name, script) in [("boat", BOAT.to_owned()), ("t3", format!("#!/bin/sh\necho 't3 v{desktop}'\n"))] {
@@ -1430,7 +1430,7 @@ esac
         let w = wake("stage", "1.0", "older", "2.0", true).await;
         w.machine.stage_upgrade().await.unwrap();
         let script = std::fs::read_to_string(w.dir.join("script")).unwrap();
-        assert!(script.contains("T3CODE_VERSION=2.0 T3CODE_INSTALL_BIN_DIR=\"$HOME/.t3boat/staged\" sh"), "{script}");
+        assert!(script.contains("T3CODE_VERSION=2.0 T3CODE_INSTALL_BIN_DIR=\"$HOME/.t3fleet/staged\" sh"), "{script}");
         assert!(script.starts_with("set -o pipefail;"), "{script}");
 
         // Nothing to download once the machine runs T3 Code's version.
