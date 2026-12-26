@@ -677,7 +677,19 @@ impl App {
     pub async fn exec(&self, machine: &str, script: &str, timeout_secs: u64) -> Result<crate::boat::ExecResult> {
         let m = self.machine(machine)?;
         m.ensure_awake("t3fleet exec").await?;
-        m.provider()?.exec(&m.sandbox_id(), script, timeout_secs).await
+        let provider = m.provider()?;
+        // The watchdog sees no agent at work: count the command as use while it runs, or the
+        // machine sleeps under a long one.
+        let held = m.clone();
+        let heartbeat = tokio::spawn(async move {
+            loop {
+                held.user_action();
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            }
+        });
+        let result = provider.exec(&m.sandbox_id(), script, timeout_secs).await;
+        heartbeat.abort();
+        result
     }
 
     /// Writes `content` to `path` on the machine (relative to its home; `~/` allowed) with
