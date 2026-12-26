@@ -4,7 +4,6 @@
   "workspaces": ["apps/*"],
   "scripts": {
     "dev": "bun --filter @t3fleet/desktop tauri dev",
-    "build": "bun --filter @t3fleet/desktop tauri build",
-    "install:mac": "scripts/install.sh"
+    "build": "bun --filter @t3fleet/desktop tauri build"
   }
 }

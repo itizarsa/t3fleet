@@ -1,0 +1,78 @@
+name: Release
+
+# A pushed v* tag builds the Apple Silicon macOS app (ad-hoc signed, not notarized; the Homebrew
+# cask clears its quarantine) and publishes it as a GitHub release with its SHA-256.
+# Casks/t3fleet.rb in itizarsa/homebrew-tap points at it. Run from the Actions tab it's a dry run:
+# the same build, kept as a workflow artifact.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable, 2026-09-03
+        with:
+          toolchain: stable
+
+      # A tag must match the app's version in tauri.conf.json.
+      - id: version
+        run: |
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: apps/desktop
+        run: bun run tauri build --bundles app,dmg
+
+      - name: Checksum
+        id: dmg
+        run: |
+          dmg=$(echo apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg)
+          sha=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
+          echo "path=$dmg" >> "$GITHUB_OUTPUT"
+          echo "$sha  $(basename "$dmg")" > SHA256SUMS
+          { echo "### $(basename "$dmg")"; echo; echo "SHA-256: \`$sha\`"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: t3fleet-${{ steps.version.outputs.version }}-macos
+          path: |
+            ${{ steps.dmg.outputs.path }}
+            SHA256SUMS
+
+      - name: Publish the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.dmg.outputs.path }}" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "t3fleet ${{ steps.version.outputs.version }}" --generate-notes

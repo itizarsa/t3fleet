@@ -8,14 +8,12 @@ Machines today: skiff and dory on [Boat](https://boat.dev).
 
 ## Install
 
-Needs [Rust](https://rustup.rs), [Bun](https://bun.sh) and the T3 Code desktop app.
-
 ```sh
-scripts/install.sh
+brew install --cask itizarsa/tap/t3fleet
 ```
 
-It builds the app, quits a running t3fleet (or t3boat), and installs `/Applications/t3fleet.app`.
-On first start it adopts t3boat's machines from `~/Library/Application Support/dev.t3boat.app`.
+Upgrade with `brew upgrade --cask t3fleet`. A `v*` tag builds and publishes a release
+(`.github/workflows/release.yml`); then bump `Casks/t3fleet.rb` in itizarsa/homebrew-tap.
 
 ## Development
 
