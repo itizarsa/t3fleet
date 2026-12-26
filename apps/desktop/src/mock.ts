@@ -136,6 +136,13 @@ function seed(): UiState {
     setupBusy: params.get("busy") === "1",
     signInCode: params.get("busy") === "1" && params.get("setup") === "signInBoat" ? "XM22-RFXJ" : null,
     account: { identifier: "you@example.com", plan: "Pro" },
+    instabox: {
+      ready: params.get("instabox") !== "0",
+      keyPath: "~/.config/t3fleet/instabox-api-key",
+      error: null,
+      spec: "4 vCPU · 8 GB",
+      hourly: 0.034,
+    },
     machines: structuredClone(machines),
     costs: { today: 0.42, month: 12.8, startsToday: 3, startsLimit: 50 },
     settings: { startAtLogin: true },
@@ -208,9 +215,9 @@ function create(): MockBackend {
   const handlers: { [C in CommandName]: (a: CommandArgs<C>) => Promise<unknown> } = {
     get_state: async () => structuredClone(state),
 
-    async create_machine({ name, size, projects }) {
+    async create_machine({ name, size, provider, projects }) {
       if (state.machines.some((m) => m.name === name)) throw `a machine called "${name}" already exists`;
-      const row = machine({ id: "", name, size, state: "creating", detail: "Creating sandbox…", paired: false });
+      const row = machine({ id: "", name, size, provider, state: "creating", detail: "Creating sandbox…", paired: false });
       state.machines = [...state.machines, row];
       emit();
       const steps = ["Creating sandbox…", "Installing T3 server…", "Starting T3 server…", "Asking T3 Code to add it…"];

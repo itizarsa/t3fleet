@@ -1,4 +1,4 @@
-import type { AgentRef, MachineLogin, MachineState, MachineView, Size } from "./types";
+import type { AgentRef, MachineLogin, MachineState, MachineView, Size, UiState } from "./types";
 
 const TAGS: Record<MachineState, string> = {
   working: "working",
@@ -178,6 +178,13 @@ export const money = (n: number) => `$${n.toFixed(2)}`;
 export const hourly = (n: number) => `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}/h`;
 
 export const sizeOf = (sizes: Size[], id: string) => sizes.find((s) => s.id === id);
+
+/** The sizes a machine can have: instabox sells one, which it can't leave. */
+export function sizesFor(m: MachineView, state: UiState): Size[] {
+  if (m.provider !== "instabox") return state.sizes;
+  const ib = state.instabox;
+  return [{ id: "default", spec: ib?.spec ?? "4 vCPU · 8 GB", hourly: ib?.hourly ?? 0.034 }];
+}
 
 const NAMES = ["skiff", "dinghy", "sloop", "ketch", "yawl", "cutter", "dory", "schooner", "clipper", "catboat", "junk", "brig"];
 

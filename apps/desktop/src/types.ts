@@ -33,7 +33,7 @@ export interface MachineView {
   keepAwakeForever: boolean; // kept awake until someone stops it: no auto sleep
   waiting: boolean; // an agent there waits on the user: a resize waits for the next sleep
   connect: boolean; // T3 Connect is on: the user's other devices reach it with their T3 account
-  provider?: Provider; // absent: "boat"
+  provider?: Provider; // absent: "boat" (older backends)
 }
 
 /** An agent provider on a machine: T3's `instanceId` picks it, its display `name` (the user's to edit) shows it. */
@@ -77,6 +77,15 @@ export interface Countdown {
   endsAt: number;
 }
 
+/** Whether new machines can go to instabox: ready once its API key file exists and the API answers. */
+export interface InstaboxStatus {
+  ready: boolean;
+  keyPath: string; // where the key goes, e.g. "~/.config/t3fleet/instabox-api-key"
+  error: string | null; // why not, with a key there
+  spec: string; // its one size
+  hourly: number;
+}
+
 export interface Settings {
   startAtLogin: boolean;
 }
@@ -95,6 +104,7 @@ export interface UiState {
   /** while a Boat sign-in waits: the code its page may ask for */
   signInCode: string | null;
   account: { identifier: string | null; plan: string | null } | null;
+  instabox?: InstaboxStatus;
   machines: MachineView[];
   costs: { today: number; month: number; startsToday: number; startsLimit: number | null }; // null: no limit
   settings: Settings;
@@ -115,7 +125,7 @@ export type SetupAction = "installBoat" | "signInBoat" | "installT3" | "recheck"
 
 export interface Commands {
   get_state: [undefined, UiState];
-  create_machine: [{ name: string; size: string; projects?: string[] }, void]; // projects: LocalProject ids to add once up
+  create_machine: [{ name: string; size: string; provider?: Provider; projects?: string[] }, void]; // provider absent: "boat" // projects: LocalProject ids to add once up
   local_projects: [undefined, LocalProject[]]; // pinned first, then most recent
   add_project: [{ id: string; projectId: string }, void]; // resolves once cloned
   wake_machine: [{ id: string }, void];

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { UiState } from "../types";
+import type { Provider, UiState } from "../types";
 import { cleanName, hourly, NAME_RE, suggestName } from "../machine";
 import { Icon } from "./Icons";
 import { ProjectList, useLocalProjects } from "./ProjectPicker";
@@ -8,7 +8,7 @@ import { SubHeader } from "./SubHeader";
 interface Props {
   state: UiState;
   onNameChange: (name: string) => void;
-  onCreate: (name: string, size: string, projects: string[]) => void;
+  onCreate: (name: string, size: string, provider: Provider, projects: string[]) => void;
   onBack: () => void;
 }
 
@@ -17,6 +17,11 @@ export function NewMachine({ state, onNameChange, onCreate, onBack }: Props) {
   const [name, setName] = useState(() => suggestName(taken));
   // Boat's own default: room for builds and tests without the large price.
   const [size, setSize] = useState(() => (state.sizes.some((s) => s.id === "default") ? "default" : (state.sizes[0]?.id ?? "")));
+  const [provider, setProvider] = useState<Provider>("boat");
+  const instabox = state.instabox?.ready ? state.instabox : null;
+  // instabox sells one size, Boat's "default".
+  const sizes = provider === "instabox" && instabox ? [{ id: "default", spec: instabox.spec, hourly: instabox.hourly }] : state.sizes;
+  const chosenSize = provider === "instabox" ? "default" : size;
   const input = useRef<HTMLInputElement>(null);
   const projects = useLocalProjects();
   const [picked, setPicked] = useState<string[]>([]);
@@ -37,7 +42,7 @@ export function NewMachine({ state, onNameChange, onCreate, onBack }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!problem && size) onCreate(name, size, picked);
+    if (!problem && chosenSize) onCreate(name, chosenSize, provider, picked);
   };
 
   return (
@@ -68,12 +73,27 @@ export function NewMachine({ state, onNameChange, onCreate, onBack }: Props) {
           </span>
         </div>
 
+        {instabox && (
+          <fieldset className="field">
+            <legend className="caption">host</legend>
+            <div className="sizes" role="radiogroup">
+              {(["boat", "instabox"] as const).map((p) => (
+                <label key={p} className={`size${provider === p ? " is-on" : ""}`}>
+                  <input type="radio" name="provider" value={p} checked={provider === p} onChange={() => setProvider(p)} />
+                  <span className="size-name">{p === "boat" ? "Boat" : "instabox"}</span>
+                  <span className="size-spec">{p === "boat" ? "boat.dev" : "instabox.sh"}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <fieldset className="field">
           <legend className="caption">size</legend>
           <div className="sizes" role="radiogroup">
-            {state.sizes.map((s) => (
-              <label key={s.id} className={`size${size === s.id ? " is-on" : ""}`}>
-                <input type="radio" name="size" value={s.id} checked={size === s.id} onChange={() => setSize(s.id)} />
+            {sizes.map((s) => (
+              <label key={s.id} className={`size${chosenSize === s.id ? " is-on" : ""}`}>
+                <input type="radio" name="size" value={s.id} checked={chosenSize === s.id} onChange={() => setSize(s.id)} />
                 <span className="size-name">{s.id}</span>
                 <span className="size-spec">{s.spec}</span>
                 <span className="size-price">{hourly(s.hourly)}</span>
@@ -81,7 +101,7 @@ export function NewMachine({ state, onNameChange, onCreate, onBack }: Props) {
             ))}
           </div>
           <span className="hint">
-            Billed only while awake · sleeps 3 min after agents finish · resize anytime
+            Billed only while awake · sleeps 3 min after agents finish · {provider === "instabox" ? "one size on instabox" : "resize anytime"}
           </span>
         </fieldset>
 
@@ -125,7 +145,7 @@ export function NewMachine({ state, onNameChange, onCreate, onBack }: Props) {
         </fieldset>
       </div>
       <div className="view-foot">
-        <button type="submit" className="btn btn-solid btn-lg" disabled={!!problem || !size}>
+        <button type="submit" className="btn btn-solid btn-lg" disabled={!!problem || !chosenSize}>
           Launch machine
         </button>
         <p className="foot-note">

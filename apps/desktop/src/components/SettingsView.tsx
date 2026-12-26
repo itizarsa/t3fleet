@@ -109,6 +109,21 @@ export function SettingsView({ state, onSave, onAddMcp, onQuit, onBack }: Props)
             )}
           </span>
         </div>
+        {state.instabox && (
+          <div className="setting">
+            <span className="caption">instabox</span>
+            <span className="setting-name">
+              {state.instabox.ready ? "New machines can go to instabox" : "Host machines on instabox too"}
+            </span>
+            <span className="hint">
+              {state.instabox.ready
+                ? `Key in ${state.instabox.keyPath}`
+                : state.instabox.error
+                  ? `The key in ${state.instabox.keyPath} doesn't work: ${state.instabox.error}`
+                  : `Put an instabox API key (ibk_…) in ${state.instabox.keyPath}, readable only by you`}
+            </span>
+          </div>
+        )}
       </div>
       <div className="view-foot settings-foot">
         <span className="setting-value" title="Boat account">

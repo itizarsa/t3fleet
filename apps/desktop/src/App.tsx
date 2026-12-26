@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { call, errorText, useUiState } from "./api";
-import type { LocalProject, McpClient, MachineView, SetupAction, UiState } from "./types";
-import { machineKey, type Action, type LoginAction } from "./machine";
+import type { LocalProject, McpClient, MachineView, Provider, SetupAction, UiState } from "./types";
+import { machineKey, sizesFor, type Action, type LoginAction } from "./machine";
 import { Ocean, type OceanBoat } from "./components/Ocean";
 import { MachineRow } from "./components/MachineRow";
 import { NewMachine } from "./components/NewMachine";
@@ -192,9 +192,9 @@ function Ready({ state, toast }: { state: UiState; toast: (t: string, tone?: "er
 
   const addMcp = (client: McpClient) => call("add_mcp", { client }).catch((e) => toast(errorText(e)));
 
-  const create = (name: string, size: string, projects: string[]) => {
+  const create = (name: string, size: string, provider: Provider, projects: string[]) => {
     setView("list");
-    call("create_machine", { name, size, projects }).catch((e) => toast(errorText(e)));
+    call("create_machine", { name, size, provider, projects }).catch((e) => toast(errorText(e)));
   };
 
   return (
@@ -215,7 +215,7 @@ function Ready({ state, toast }: { state: UiState; toast: (t: string, tone?: "er
         <MachineDetails
           key={selected.id}
           machine={selected}
-          sizes={state.sizes}
+          sizes={sizesFor(selected, state)}
           version={state}
           pending={pending[machineKey(selected)] ?? null}
           deleteError={deleteErrors[machineKey(selected)] ?? null}
@@ -271,7 +271,7 @@ function Ready({ state, toast }: { state: UiState; toast: (t: string, tone?: "er
                   <MachineRow
                     key={machineKey(m)}
                     machine={m}
-                    sizes={state.sizes}
+                    sizes={sizesFor(m, state)}
                     pending={pending[machineKey(m)] ?? null}
                     deleteError={deleteErrors[machineKey(m)] ?? null}
                     onAction={(a) => act(m, a)}

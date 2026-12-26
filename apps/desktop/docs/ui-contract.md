@@ -65,6 +65,9 @@ interface UiState {
   setupBusy: boolean;              // an install / sign-in started from the UI is running
   signInCode: string | null;       // while a Boat sign-in waits: the code its page may ask for
   account: { identifier: string | null; plan: string | null } | null;
+  instabox: { ready: boolean; keyPath: string; error: string | null; spec: string; hourly: number };
+                                   // ready: the key file at keyPath exists and the API answers; New machine then
+                                   // offers instabox as the host (one size: spec, hourly). Rechecked with the account
   machines: MachineView[];
   costs: { today: number; month: number; startsToday: number; startsLimit: number | null }; // dollars; today/month
                                    // include machines deleted and sandboxes replaced by a restore in that period;
@@ -97,7 +100,7 @@ interface MachineDetails {
 | command | args | notes |
 |---|---|---|
 | `get_state` | – | |
-| `create_machine` | `{ name, size, projects? }` | resolves when done (~1 min); a `creating` row shows progress meanwhile; at the end T3 Code shows its own "Add backend?" dialog. `projects`: `local_projects` ids, added one after another once it is up (progress in `projects`; a failure notifies) |
+| `create_machine` | `{ name, size, provider?, projects? }` | `provider`: `"boat"` (default) or `"instabox"` (size `default` only); resolves when done (~1 min); a `creating` row shows progress meanwhile; at the end T3 Code shows its own "Add backend?" dialog. `projects`: `local_projects` ids, added one after another once it is up (progress in `projects`; a failure notifies) |
 | `local_projects` | – | → `{ id, title, path, repoKey, icon: string \| null }[]`: this computer's T3 Code projects that have a git remote (what T3's own "Add to another machine" accepts), pinned first then most recent, read from T3 Code's server with t3fleet's own session. `icon`: favicon as a `data:` URL, null if none (UI shows a letter tile). A project counts as on a machine when one of its `projects` has the same `repoKey` |
 | `add_project` | `{ id, projectId }` | adds that project the way T3 Code's "Add to another machine" does: `projectClone.start` on the machine (clone over HTTPS from its remote, registered as a T3 project, progress in T3 Code too), then its `.env` files via `projects.writeFile`. Resolves once cloned; not a tracked action, the machine's `projects` show progress. A clone the git host refuses rejects with a pointer to T3 Code's Settings → Source control for that machine |
 | `wake_machine` | `{ id }` | tries again even right after a failed wake |
