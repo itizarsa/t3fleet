@@ -626,6 +626,24 @@ fn quit_app(handle: AppHandle) {
     handle.exit(0);
 }
 
+/// `brew upgrade` swaps the app under the running one, and brew may not launch apps: a new
+/// executable at this path restarts into it, as apps with their own updater do.
+async fn restart_on_update(handle: AppHandle) {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(exe) = std::env::current_exe() else { return };
+    let inode = |p: &std::path::Path| std::fs::metadata(p).ok().map(|m| m.ino());
+    let Some(running) = inode(&exe) else { return };
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        if inode(&exe).is_some_and(|now| now != running) {
+            // The rest of the bundle lands with the move; the pause covers a copy instead.
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            tracing::info!("{} was replaced: restarting into the new version", exe.display());
+            handle.restart();
+        }
+    }
+}
+
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
@@ -710,6 +728,7 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             follow_tray_host(app.handle());
             tauri::async_runtime::spawn(init(app.handle().clone()));
+            tauri::async_runtime::spawn(restart_on_update(app.handle().clone()));
             Ok(())
         })
         .build(tauri::generate_context!())
