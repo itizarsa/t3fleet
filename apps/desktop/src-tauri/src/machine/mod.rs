@@ -682,9 +682,21 @@ impl MachineRuntime {
     }
 
     async fn wait_ready(&self, started: Instant) -> Result<()> {
+        let mut checked = Instant::now();
         while self.fetch_descriptor().await.is_none() {
             if started.elapsed() > READY_TIMEOUT {
                 bail!("T3 on the machine did not answer");
+            }
+            // An instabox machine its watchdog powered off as this wake began says running
+            // until the VM exits: start it once it says stopped.
+            if self.record().provider == crate::provider::Kind::Instabox && checked.elapsed() > Duration::from_secs(3) {
+                checked = Instant::now();
+                if self.refresh_power().await? == Power::Stopped {
+                    let record = self.record();
+                    tracing::info!("{} stopped as it woke: starting it", self.id());
+                    self.provider()?.resume(&record.sandbox_id, &record.size).await?;
+                    self.set_power(Power::Starting);
+                }
             }
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
