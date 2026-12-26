@@ -16,9 +16,13 @@ pub fn is_void_signal(tag: &str) -> bool {
 /// Live tails that carry nothing while asleep: held open, silent. `subscribePreviewEvents` is
 /// a feed of tab events with no snapshot: replayed, it would reopen some tabs of an earlier
 /// session. `provider.install.subscribe` is a background probe: no install runs on a sleeping
-/// machine.
-pub const SILENT_STREAMS: &[&str] =
-    &["orchestration.subscribePromptSuggestion", "provider.install.subscribe", "subscribePreviewEvents"];
+/// machine. `subscribeHtmlPreviewTheme` follows the theme of an open HTML preview.
+pub const SILENT_STREAMS: &[&str] = &[
+    "orchestration.subscribePromptSuggestion",
+    "provider.install.subscribe",
+    "subscribePreviewEvents",
+    "subscribeHtmlPreviewTheme",
+];
 
 /// Calls T3 Code makes on its own. While asleep they get their last answer from any epoch, or
 /// fail: they must never wake the machine. `assets.createUrl` is the URL of an image a chat
