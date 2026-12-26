@@ -456,6 +456,12 @@ impl Session {
             }
             // Not ready yet, or Boat moved its address: a wake sorts out both, and returns at
             // once if neither.
+            // Gone mid-drain: the watchdog's own stop, not seen in time. Waking for the
+            // reconnect would undo every sleep.
+            Internal::Unreached(Power::Running) if self.m.watchdog_winding_down() => {
+                self.m.mark_stopping();
+                self.go_asleep().await?
+            }
             Internal::Unreached(Power::Running) => self.wake("a T3 Code connection".into()),
             // Boat didn't answer either: T3 Code reconnects, and the new session looks again.
             // Taken for asleep, it would answer from the cache while the machine runs.
@@ -636,7 +642,12 @@ impl Session {
     async fn after_upstream_lost(&mut self, power: Power) -> Step {
         // A network blip, or a sleep the client may have missed the end of (the laptop slept
         // too): let T3 Code reconnect and resync.
-        if power != Power::Stopped || self.m.fresh_capture().is_none() {
+        // instabox still says running while the machine powers off mid-drain.
+        let stopping = power == Power::Running && self.m.watchdog_winding_down();
+        if stopping {
+            self.m.mark_stopping();
+        }
+        if !(power == Power::Stopped || stopping) || self.m.fresh_capture().is_none() {
             return Ok(Some("upstream lost".into()));
         }
         // The machine went to sleep under an open socket, the way the proxy saw it: the

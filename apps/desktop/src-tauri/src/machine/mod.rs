@@ -329,6 +329,12 @@ impl MachineRuntime {
         self.watchdog.lock().unwrap().clone()
     }
 
+    /// Last seen draining or stopping: an instabox machine powers off, its watchdog with it,
+    /// before a poll sees the stop.
+    pub fn watchdog_winding_down(&self) -> bool {
+        self.watchdog_status().is_some_and(|w| matches!(w.phase, WatchdogPhase::Draining | WatchdogPhase::Stopping))
+    }
+
     /// Long enough for any stop to finish; a stop still pending after this failed.
     const STOP_SETTLE: Duration = Duration::from_secs(120);
 
@@ -1112,7 +1118,7 @@ impl MachineRuntime {
 
     /// Known before Boat says so: new sockets and wakes wait for the stop instead of reaching a
     /// machine that is about to freeze.
-    fn mark_stopping(&self) {
+    pub(crate) fn mark_stopping(&self) {
         {
             // An expired one is an earlier, failed stop: this one settles from now.
             let mut seen = self.stop_seen.lock().unwrap();
