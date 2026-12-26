@@ -1,5 +1,7 @@
 pub mod app;
 pub mod boat;
+pub mod cli;
+pub mod hooks;
 pub mod machine;
 pub mod mcp;
 pub mod process;

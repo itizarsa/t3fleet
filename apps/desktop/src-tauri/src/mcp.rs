@@ -45,8 +45,52 @@ pub async fn serve(app: Arc<App>) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", MCP_PORT))
         .await
         .with_context(|| format!("listening on port {MCP_PORT}"))?;
-    axum::serve(listener, router(app)).await?;
+    axum::serve(listener, router(app.clone()).merge(cli_router(app))).await?;
     Ok(())
+}
+
+/// What the `t3fleet` command line calls (see `cli`). Local processes only, as for MCP.
+fn cli_router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/cli/exec", post(cli_exec))
+        .route("/cli/put", post(cli_put))
+        .route("/cli/list", post(cli_list))
+        .with_state(app)
+}
+
+fn cli_error(e: anyhow::Error) -> Response {
+    (StatusCode::BAD_REQUEST, format!("{e:#}")).into_response()
+}
+
+async fn cli_exec(State(app): State<Arc<App>>, headers: HeaderMap, Json(req): Json<crate::cli::ExecRequest>) -> Response {
+    if !from_local_process(&headers) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match app.exec(&req.machine, &req.script, req.timeout).await {
+        Ok(r) => Json(crate::cli::ExecResponse { exit_code: r.exit_code, stdout: r.stdout, stderr: r.stderr }).into_response(),
+        Err(e) => cli_error(e),
+    }
+}
+
+async fn cli_put(State(app): State<Arc<App>>, headers: HeaderMap, Json(req): Json<crate::cli::PutRequest>) -> Response {
+    if !from_local_process(&headers) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let content = match base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &req.content) {
+        Ok(c) => c,
+        Err(e) => return cli_error(e.into()),
+    };
+    match app.put(&req.machine, &req.path, &content, &req.mode).await {
+        Ok(()) => Json(json!({})).into_response(),
+        Err(e) => cli_error(e),
+    }
+}
+
+async fn cli_list(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    if !from_local_process(&headers) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    Json(app.views()).into_response()
 }
 
 /// What `tools/call` runs; a trait so the protocol is testable without a real app.

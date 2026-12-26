@@ -558,6 +558,14 @@ impl MachineRuntime {
             self.set_power(Power::Running);
         }
         tracing::info!("{id} awake after {:?}", started.elapsed());
+        if resumed {
+            let (shared, record) = (self.shared.clone(), self.record());
+            tokio::spawn(async move {
+                if let Err(e) = crate::hooks::run(crate::hooks::Event::PostWake, &record).await {
+                    shared.notify(format!("{}'s post-wake hook failed", record.name), format!("{e:#}"));
+                }
+            });
+        }
         Ok(())
     }
 

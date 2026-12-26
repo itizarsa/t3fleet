@@ -616,7 +616,50 @@ impl App {
         if let Err(e) = self.pair(&machine) {
             self.shared.notify(format!("Couldn't open T3 Code for {name}"), format!("{e:#}; use Add to T3 Code"));
         }
+        let (shared, record) = (self.shared.clone(), machine.record());
+        tokio::spawn(async move {
+            if let Err(e) = crate::hooks::run(crate::hooks::Event::PostCreate, &record).await {
+                shared.notify(format!("Setting up {} failed", record.name), format!("{e:#}"));
+            }
+        });
         Ok(machine)
+    }
+
+    /// Runs `script` with bash on the machine, waking it first. For the command line.
+    pub async fn exec(&self, machine: &str, script: &str, timeout_secs: u64) -> Result<crate::boat::ExecResult> {
+        let m = self.machine(machine)?;
+        m.ensure_awake("t3fleet exec").await?;
+        self.shared.boat.exec(&m.sandbox_id(), script, timeout_secs).await
+    }
+
+    /// Writes `content` to `path` on the machine (relative to its home; `~/` allowed) with
+    /// `mode`, making its folder. For the command line; secrets never appear in a command.
+    pub async fn put(&self, machine: &str, path: &str, content: &[u8], mode: &str) -> Result<()> {
+        if mode.is_empty() || mode.len() > 4 || !mode.chars().all(|c| ('0'..='7').contains(&c)) {
+            bail!("mode must be octal, e.g. 600");
+        }
+        let path = path.strip_prefix("~/").unwrap_or(path);
+        if path.is_empty() || path.contains('\'') {
+            bail!("bad path {path:?}");
+        }
+        let m = self.machine(machine)?;
+        m.ensure_awake("t3fleet put").await?;
+        let local = std::env::temp_dir().join(format!("t3fleet-put-{}", crate::proxy::auth::random_token()));
+        {
+            use std::io::Write;
+            use std::os::unix::fs::OpenOptionsExt;
+            let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&local)?;
+            f.write_all(content)?;
+        }
+        let sandbox = m.sandbox_id();
+        let result = async {
+            self.shared.boat.exec_ok(&sandbox, &format!("cd ~ && mkdir -p \"$(dirname '{path}')\""), 60).await?;
+            self.shared.boat.upload(&sandbox, &local, path).await?;
+            self.shared.boat.exec_ok(&sandbox, &format!("cd ~ && chmod {mode} '{path}'"), 60).await.map(drop)
+        }
+        .await;
+        let _ = std::fs::remove_file(&local);
+        result
     }
 
     /// This computer's T3 projects that can go to a machine: those with a git remote.
@@ -660,6 +703,9 @@ impl App {
         self.refresh_spend(machine).await;
         if !discard {
             machine.check_idle_before_delete().await?;
+        }
+        if let Err(e) = crate::hooks::run(crate::hooks::Event::PreDelete, &machine.record()).await {
+            self.shared.notify(format!("Cleaning up {} failed", machine.record().name), format!("{e:#}"));
         }
         let record = {
             // Held until retired: a later wake then sees Missing, and none restores meanwhile.
