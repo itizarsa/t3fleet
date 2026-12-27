@@ -267,9 +267,25 @@ impl Boat {
             )
             .await?;
         match Self::last_json(&stdout) {
+            Ok(v) if v["type"] == "exit" => Ok(Self::exec_frames(&stdout)),
             Ok(v) => Ok(serde_json::from_value(v)?),
             Err(_) => bail!("boat exec failed: {}", stderr.trim()),
         }
+    }
+
+    /// Past 600 s `boat exec` streams frames, as `--attach` does: output chunks, then the exit.
+    fn exec_frames(out: &str) -> ExecResult {
+        let mut r = ExecResult { exit_code: None, stdout: String::new(), stderr: String::new() };
+        for v in out.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+            let data = v["data"].as_str().unwrap_or_default();
+            match v["type"].as_str() {
+                Some("stdout") => r.stdout.push_str(data),
+                Some("stderr") => r.stderr.push_str(data),
+                Some("exit") => r.exit_code = v["exitCode"].as_i64().map(|c| c as i32),
+                _ => {}
+            }
+        }
+        r
     }
 
     /// Starts `script` in the background on the sandbox and returns its process id. It runs until
@@ -557,6 +573,17 @@ pub(crate) fn path_str(path: &Path) -> Result<&str> {
 mod tests {
     use super::{plain, Boat, Refusal, Resume, Sandbox};
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_long_exec_reads_its_streamed_frames() {
+        // As boat 0.x prints for `exec --timeout 601` and up.
+        let out = r#"{"processId":37058,"stderrOffset":0,"stdoutOffset":0,"type":"attached"}
+{"data":"hi\n","nextOffset":3,"type":"stdout"}
+{"data":"oops\n","nextOffset":5,"type":"stderr"}
+{"exitCode":3,"signal":null,"status":"exited","stderrOffset":5,"stdoutOffset":3,"type":"exit"}"#;
+        let r = Boat::exec_frames(out);
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str(), r.exit_code), ("hi\n", "oops\n", Some(3)));
+    }
 
     const TRIAL_BOAT: &str = r#"#!/bin/sh
 d=$(dirname "$0"); shift
