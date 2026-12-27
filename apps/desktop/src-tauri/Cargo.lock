@@ -4029,7 +4029,7 @@ dependencies = [
 
 [[package]]
 name = "t3fleet"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "anyhow",
  "axum",
