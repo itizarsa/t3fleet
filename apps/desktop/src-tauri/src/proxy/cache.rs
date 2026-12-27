@@ -90,6 +90,14 @@ pub struct Cache {
 }
 
 pub fn request_key(tag: &str, payload: &Value) -> String {
+    // The digest of the config the client holds changes with every config change: kept in the
+    // key, each new one missed the recording and woke the machine. Any recording answers it, as
+    // a full snapshot.
+    if tag == "subscribeServerConfig" && payload.get("knownConfigDigest").is_some() {
+        let mut payload = payload.clone();
+        payload.as_object_mut().map(|p| p.remove("knownConfigDigest"));
+        return format!("{tag} {payload}");
+    }
     format!("{tag} {payload}")
 }
 
@@ -116,7 +124,9 @@ impl Cache {
             return;
         };
         let now = now_ms();
-        if first {
+        // A known digest is answered `snapshotUnchanged`, not a snapshot: the recording stands.
+        let unchanged = matches!(mode, Recording::Config) && values.first().is_some_and(|v| v["type"] != "snapshot");
+        if first && !unchanged {
             self.streams.insert(key.to_owned(), Replay { value: Vec::new(), asked: now });
         }
         // Dropped as too chatty: no snapshot to add deltas to.
@@ -280,6 +290,8 @@ fn record_config_event(items: &mut Vec<Value>, event: &Value) {
         .and_then(|c| c.get_mut("providers"));
     match (event["type"].as_str(), providers) {
         (Some("snapshot"), _) => *items = vec![event.clone()],
+        // Says only that the client's config is current: nothing to replay.
+        (Some("snapshotUnchanged"), _) => {}
         (Some("providerStatuses"), Some(providers)) => *providers = event["payload"]["providers"].clone(),
         (Some("providerStatusDeltas"), Some(providers)) => {
             *providers = Value::Array(apply_provider_deltas(providers, &event["payload"]["providers"]))
@@ -362,6 +374,20 @@ mod tests {
         assert!(c.stream("k").is_none());
         c.record_stream_items(tag, "k", &[frame("append", true), frame("replace", false)], false);
         assert_eq!(c.stream("k"), Some(vec![frame("replace", false)]));
+    }
+
+    #[test]
+    fn a_config_recording_answers_any_known_digest() {
+        let tag = "subscribeServerConfig";
+        let ask = |digest: &str| request_key(tag, &json!({"sparseSettings": true, "knownConfigDigest": digest}));
+        assert_eq!(ask("a"), ask("b"));
+        assert_eq!(ask("a"), request_key(tag, &json!({"sparseSettings": true})));
+        let mut c = Cache::default();
+        let snapshot = json!({"type": "snapshot", "config": {"providers": []}});
+        c.record_stream_items(tag, &ask("a"), &[snapshot.clone()], true);
+        // A later connect whose digest is current gets no snapshot; the recording must survive.
+        c.record_stream_items(tag, &ask("b"), &[json!({"type": "snapshotUnchanged"})], true);
+        assert_eq!(c.stream(&ask("c")), Some(vec![snapshot]));
     }
 
     #[test]
