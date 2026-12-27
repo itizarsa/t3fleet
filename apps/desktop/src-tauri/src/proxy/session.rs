@@ -643,7 +643,7 @@ impl Session {
         // A network blip, or a sleep the client may have missed the end of (the laptop slept
         // too): let T3 Code reconnect and resync.
         // instabox still says running while the machine powers off mid-drain.
-        let stopping = power == Power::Running && self.m.watchdog_winding_down();
+        let stopping = matches!(power, Power::Running | Power::Stopping) && self.m.watchdog_winding_down();
         if stopping {
             self.m.mark_stopping();
         }

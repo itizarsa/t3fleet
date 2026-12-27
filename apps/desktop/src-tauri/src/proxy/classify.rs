@@ -178,6 +178,9 @@ const SIDE_INFO: &[&str] = &[
     "pullRequests.summary",
     "pullRequests.checks",
     "orchestration.getThreadLinkMetadata",
+    // The chats around an open one (its parent and delegates): asked as it opens, and every
+    // time T3 Code reconnected to a sleeping machine it woke it.
+    "orchestration.getThreadFamily",
 ];
 
 /// Side information, or a call in the one shape T3 Code sends on its own: in any other a
