@@ -1,8 +1,7 @@
 # t3fleet
 
 My single tool for remote T3 Code machines: a macOS menu bar app that creates them, keeps them
-linked into T3 Code on the Mac, sleeps them when idle and wakes them on use. Private fork of
-[paukraft/t3boat](https://github.com/paukraft/t3boat) (remote `upstream`, MIT).
+linked into T3 Code on the Mac, sleeps them when idle and wakes them on use.
 
 Machines today: skiff and dory on [Boat](https://boat.dev).
 
@@ -45,8 +44,7 @@ bun run dev   # menu bar app (Tauri)
 ```
 
 Architecture: [apps/desktop/docs/architecture.md](apps/desktop/docs/architecture.md).
-Pull upstream changes with `git fetch upstream && git merge upstream/main`.
 
 ## License
 
-[MIT](LICENSE), from Pau Kraft's t3boat.
+[MIT](LICENSE). Based on [paukraft/t3boat](https://github.com/paukraft/t3boat) by Pau Kraft.
